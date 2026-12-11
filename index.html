@@ -3,6 +3,7 @@
 <title>Ridge &amp; Lasso Lab</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script>try{const t=localStorage.getItem('rl-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(_){}</script>
 <style>
 /* Look: the FiveThirtyEight-style ggplot theme from the MATH 425 analyses.
    Flat grey ground, no cards, no gridlines, L-shaped ink axes, headline titles.
@@ -44,10 +45,9 @@ header p{margin:10px 0 0;color:var(--sub);font-size:17px;max-width:62ch}
 .steps{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:18px}
 .steps>span{font-weight:700;font-size:15px;margin-right:6px}
 #hint{margin:10px 0 0;color:var(--mute);font-size:15px;min-height:1.55em}
-.main{display:flex;flex-wrap:wrap;gap:32px;padding-top:24px;align-items:flex-start}
-.chart{flex:999 1 620px}
-aside{flex:1 1 340px;border-left:1px solid var(--rule);padding-left:28px}
-@media(min-width:1000px){.chart{position:sticky;top:12px}}
+.main{display:flex;flex-direction:column;gap:28px;padding-top:24px}
+aside{border-top:2px solid var(--ink);padding-top:20px}
+@media(min-width:1000px){.main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:32px;align-items:start}.chart{position:sticky;top:12px}aside{border-top:0;padding-top:0;border-left:1px solid var(--rule);padding-left:28px}}
 .tabs{border-bottom:1px solid var(--rule)}
 .tabs button{font-size:15px;margin-bottom:-1px}
 #head{font-size:clamp(22px,2.4vw,28px);margin-top:20px}
@@ -79,6 +79,8 @@ select{font:600 15px Inter,Arial,sans-serif;width:100%;min-height:44px;padding:0
 .shape{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1.5px solid var(--ink);border-radius:3px;overflow:hidden}
 .shape button{font-size:14px;font-weight:600;min-height:64px;border:0;border-left:1px solid var(--ink);background:transparent;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
 .shape button:first-child{border-left:0}
+.shape button:focus-visible{outline-offset:-5px}
+.shape button[aria-pressed=true]:focus-visible{outline-color:var(--onink)}
 .shape button:hover{background:var(--band)}
 .shape button[aria-pressed=true]{background:var(--ink);color:var(--onink);font-weight:700}
 .pen{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
@@ -105,12 +107,13 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
 .lower>div{flex:1 1 440px}
 .lower h2,.glance h2{font-size:24px}
 .coef{display:flex;flex-direction:column;gap:2px;margin-top:14px;font-size:15px;font-variant-numeric:tabular-nums}
-.coef .r{display:grid;grid-template-columns:minmax(3em,11em) minmax(0,1fr) 6.5em;gap:14px;align-items:center;padding:4px 8px;cursor:default}
+.coef .r{display:grid;grid-template-columns:min(11em,30%) minmax(0,1fr) 6.5em;gap:14px;align-items:center;padding:4px 8px;cursor:default}
 .coef .t{font-weight:600;overflow-wrap:anywhere}
 .coef .v{text-align:right;white-space:nowrap}
 .coef .z{color:var(--mute);font-weight:400}
 .coef .r.on{background:var(--band);outline:1.5px solid var(--ink)}
 .coef .r.on .t,.coef .r.on .v{font-weight:800}
+.coef .r.on .z{color:var(--ink)}
 .bar{position:relative;height:14px}
 .bar::before{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;border-left:1px solid var(--ink)}
 .bar i{position:absolute;top:0;bottom:0;background:var(--pen)}
@@ -157,7 +160,7 @@ svg text.p{fill:var(--penT);font-weight:700}
 .ct1{fill:none;stroke:var(--ink);stroke-width:1.8}
 .ink{fill:var(--ink)}
 .okz{fill:var(--band)}
-@media(max-width:700px){aside{border-left:0;padding-left:0;border-top:2px solid var(--ink);padding-top:20px}.fig{height:300px}.tabs button{padding:0 10px;font-size:14px}}
+@media(max-width:700px){.fig{height:300px}.tabs button{padding:0 10px;font-size:14px}}
 @media(max-width:600px){table{font-size:13px}th,td{padding:8px 6px}}
 </style></head><body>
 <div class="wrap">
@@ -291,11 +294,11 @@ const STEPS=[
   {t:'Overfit on purpose',s:{model:'lin',shape:1,noise:0.3,n:40,deg:12,pen:'none'},h:'Twelve polynomial terms and no penalty: the grey fit threads the training points and swings wildly between them. Note the test error.'},
   {t:'Calm it with ridge',s:{model:'lin',shape:1,noise:0.3,n:40,deg:12,pen:'ridge',lg:-2.5},h:'Same twelve terms, small ridge penalty. The fit turns ridge blue, smooths out and test error falls, yet every coefficient is still non-zero.'},
   {t:'Let lasso pick terms',s:{model:'lin',shape:1,noise:0.3,n:40,deg:12,pen:'lasso',lg:-2.5},h:'Lasso sets most coefficients to exactly zero. Check the coefficient list: only a few powers of x survive.'},
-  {t:'Push λ too far',s:{model:'lin',shape:1,noise:0.3,n:40,deg:12,pen:'ridge',lg:0.5},h:'Now the penalty dominates: the curve flattens toward the mean and both errors rise. That is underfitting.'},
+  {t:'Push λ too far',tab:'err',s:{model:'lin',shape:1,noise:0.3,n:40,deg:12,pen:'ridge',lg:0.5},h:'Now the penalty dominates: the curve flattens toward the mean and both errors rise. That is underfitting.'},
   {t:'Logistic that never settles',s:{model:'log',shape:0,noise:0.12,n:40,deg:3,pen:'none',seed:8},h:'The training classes happen to separate perfectly, so maximum likelihood wants an infinitely steep step and the coefficients balloon. Test points on the wrong side of that step get a huge log-loss.'},
   {t:'Fix it with a penalty',s:{model:'log',shape:0,noise:0.12,n:40,deg:3,pen:'ridge',lg:-2.4,seed:8},h:'A small ridge penalty gives the likelihood a finite best answer: a steep but sensible S-curve with modest coefficients, and far lower test log-loss.'},
   {t:'Real data: tangled car specs',s:{model:'lin',src:0,pen:'ridge',seed:4},h:'Ten overlapping specs for 32 cars. Flip between None and Ridge: with no penalty, manual transmission and straight engines get negative coefficients (both go with better mileage in the raw data) and test MSE on this split is about four times higher.'},
-  {t:'Real data: 30 tumour measurements',s:{model:'log',src:0,pen:'lasso',seed:4},h:'At the best λ lasso still keeps about 19 of the 30 measurements. Drag λ right and watch the paths: near λ = 0.03 only 5 remain and test accuracy is still about 95%. With no penalty, test log-loss is ten times worse.'}];
+  {t:'Real data: 30 tumour measurements',tab:'path',s:{model:'log',src:0,pen:'lasso',seed:4},h:'At the best λ lasso still keeps about 19 of the 30 measurements. Drag λ right and watch the paths: near λ = 0.03 only 5 remain and test accuracy is still about 95%. With no penalty, test log-loss is ten times worse.'}];
 const S={model:'lin',src:-1,pen:'lasso',lg:-2,a:0.5,deg:9,shape:1,noise:0.3,n:40,seed:4};
 let G=[],LMAX=1,SPAN=5,DS=null,NF=9,HI=-1;
 let COLS=[],D={x:[],y:[],te:[]},ADD=[],mu=[],sd=[],Xtr=[],ytr=[],Xte=[],yte=[],OLS=null,P=null,CUR=null,BEST=null,FS=null;
@@ -528,7 +531,7 @@ function words(){
   else{const names=b.map((v,j)=>v!==0?nm(j):null).filter(Boolean);
     t=`${S.pen==='lasso'?'Lasso':`Elastic net (α = ${S.a.toFixed(2)})`} keeps ${k} of ${d} ${tw}s${k<=6?` (${names.join(', ')})`:''} and sets the other ${d-k} to exactly zero.`}
   if(S.pen!=='none'&&isFinite(teC)){t+=` Test ${name} is ${fmt(teC)}, against ${fmt(teO)} with no penalty.`;
-    if(BEST){if(teC>BEST.te*1.15&&S.lg>BEST.lg)t+=' λ is past the sweet spot: the model is underfitting.';else if(teC>BEST.te*1.15)t+=' λ is below the sweet spot: some overfitting remains.';else t+=' This is close to the best λ for this sample.'}}
+    const zn=zone(teC);if(zn)t+=zn==='past'?' λ is past the sweet spot: the model is underfitting.':zn==='below'?' λ is below the sweet spot: some overfitting remains.':' This is close to the best λ for this sample.'}
   $('story').textContent=t;
   heads({lg,d,tw,k,trC,teC,teO,name});
   const lam=10**S.lg,al=alphaOf();
@@ -544,33 +547,34 @@ function words(){
     ?(lg?`fit <- glm(y ~ poly(x, ${d}, raw = TRUE), family = binomial)`:`fit <- lm(y ~ poly(x, ${d}, raw = TRUE))`)+'\nsummary(fit)'
     :`library(glmnet)\nX <- poly(x, ${d}, raw = TRUE)\nfit <- glmnet(X, y${fam}, alpha = ${al}, lambda = ${fmtL(lam)})\ncoef(fit)\n\n# choosing lambda the honest way:\ncv <- cv.glmnet(X, y${fam}, alpha = ${al})\ncv$lambda.min`+(d===1?'\n# note: glmnet needs at least 2 columns, so use degree 2 or more':'');
 }
+const zone=teC=>!BEST||!yte.length||!isFinite(teC)?null:teC<=BEST.te*1.1?'near':S.lg>BEST.lg?'past':'below';
 function heads(o){
-  const {lg,d,tw,k,teC,teO,name}=o,pn=PN[S.pen],dm=isData();let h,sub;
+  const {lg,d,tw,k,trC,teC,teO,name}=o,pn=PN[S.pen],dm=isData();let h,sub;
   if(TAB==='fit'){
-    if(S.pen==='none'){h=lg&&Math.max(...CUR.b.map(Math.abs))>40?'With no penalty, the coefficients run off toward infinity':!dm&&!lg&&d>=8?'With no penalty, the curve chases the noise':`No penalty: plain ${lg?'maximum likelihood':'least squares'}`}
-    else if(k===0)h='λ is so large that every term is gone';
-    else{const base=S.pen==='ridge'?`Ridge shrinks all ${d} ${tw}s`:`${pn} keeps ${k} of ${d} ${tw}s`,ch=teC/teO-1;
-      h=!isFinite(ch)?base:ch<-0.05?`${base} and cuts test ${name} by ${Math.round(-ch*100)}%`:ch>0.05?`${base}, but test ${name} is ${Math.round(ch*100)}% worse`:`${base}; test ${name} barely moves`}
+    if(S.pen==='none'){h=lg&&(trC<1e-3||Math.max(...CUR.b.map(Math.abs))>40)?'With no penalty, the classes separate and the coefficients run off toward infinity':!dm&&!lg&&d>=8?'With no penalty, the curve chases the noise':`No penalty: plain ${lg?'maximum likelihood':'least squares'}`}
+    else if(k===0)h=`λ is so large that every ${tw} is gone`;
+    else{const base=S.pen==='ridge'?`Ridge shrinks all ${d} ${tw}s`:k===d?`${pn} keeps all ${d} ${tw}s`:`${pn} keeps ${k} of ${d} ${tw}s`,ch=teC/teO-1,ratio=teO/teC;
+      h=!isFinite(ch)?base:ratio>=3?`${base} and cuts test ${name} ${Math.round(ratio)}-fold`:ch<-0.05?`${base} and cuts test ${name} by ${Math.round(-ch*100)}%`:ch>0.05?`${base}, but test ${name} is ${Math.round(ch*100)}% worse`:`${base}; test ${name} barely moves`}
     sub=!dm?'Filled dots train the model; hollow dots are held out to test it. Click the chart to add a training point.'
       :lg?`Each dot is one row, placed by its predicted chance of being ${meta().pos}. The shaded halves are the correct side of 0.5.`:`Each dot is one row: actual ${meta().resp} against predicted. On the dashed line the prediction is perfect.`;
   }else if(TAB==='path'){
-    h=S.pen==='none'?'No penalty, so there is no path to trace':S.pen==='ridge'?'Ridge pulls every coefficient toward zero together':k<d?`${k} of ${d} ${tw}s survive at this λ; the rest sit on zero`:`Raise λ and the ${tw}s drop out one at a time`;
+    h=S.pen==='none'?'No penalty, so there is no path to trace':S.pen==='ridge'?'Ridge pulls every coefficient toward zero together':k===0?`λ is so large that every ${tw} sits on zero`:k<d?`${k} of ${d} ${tw}s survive at this λ; the rest sit on zero`:`Raise λ and the ${tw}s drop out one at a time`;
     sub='One line per coefficient as λ grows to the right, on a stretched scale so big and small both show. Point at a row in the coefficient list to pick out its line.';
   }else if(TAB==='err'){
     if(S.pen==='none')h='No penalty, so λ has no effect';
     else if(!BEST||!yte.length)h=`Training ${name} rises as λ grows`;
-    else{const far=teC>BEST.te*1.05;h=far&&S.lg<BEST.lg?'Your λ is below the sweet spot: some overfitting remains':far&&S.lg>BEST.lg?'Your λ is past the sweet spot: the model underfits':'Your λ sits near the lowest test error'}
+    else{const zn=zone(teC);h=zn==='below'?'Your λ is below the sweet spot: some overfitting remains':zn==='past'?'Your λ is past the sweet spot: the model underfits':'Your λ sits near the lowest test error'}
     sub=`${lg?'Log-loss':'Mean squared error'} on the training points (dashed) and the held-out test points (solid). The dot is your λ.`;
   }else{
     const b=geoSol(),z=b.map(v=>v===0);
     h=S.pen==='none'?'With no penalty, the answer is plain least squares':z[0]&&z[1]?'λ is so large that both coefficients are zero':S.pen==='ridge'?'The circle has no corners, so ridge keeps both coefficients':z[0]||z[1]?'The contour meets a corner, so one coefficient is exactly zero':'The contour meets a flat side, so both coefficients survive';
     sub='A two-coefficient toy problem: the shaded region is every point with the same penalty, the rings are the loss.';
   }
-  $('head').textContent=h;$('sub').textContent=sub;
+  if($('head').textContent!==h)$('head').textContent=h;if($('sub').textContent!==sub)$('sub').textContent=sub;
 }
-function setTab(t){TAB=t;$('tabs').querySelectorAll('[role=tab]').forEach(b=>{const on=b.dataset.t===t;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1});
+function setTab(t,quiet){TAB=t;$('tabs').querySelectorAll('[role=tab]').forEach(b=>{const on=b.dataset.t===t;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1});
   ['fit','path','err','geo'].forEach(k=>$('p'+k[0].toUpperCase()+k.slice(1)).hidden=k!==t);
-  if(CUR)paint()}
+  if(CUR&&!quiet)paint()}
 const segSet=(id,v)=>$(id).querySelectorAll('button[data-v]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===String(v))));
 let shapeFor='',srcFor='';
 function sync(){
@@ -608,7 +612,7 @@ async function loadSrc(){
   if(my!==tok)return;
   DS=cache[md.f];HI=-1;computeLmax();setRange();gen();recompute();if(BEST)S.lg=BEST.lg;refit();paint();
 }
-$('steps').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b)return;const st=STEPS[+b.dataset.i],s2=Object.assign({src:-1},st.s);
+$('steps').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b)return;const st=STEPS[+b.dataset.i],s2=Object.assign({src:-1},st.s);if(!('shape' in s2)&&s2.model&&s2.model!==S.model)s2.shape=s2.model==='lin'?1:0;setTab(st.tab||'fit',true);
   const regen=['model','shape','noise','n','seed','src'].some(k=>k in s2&&s2[k]!==S[k]);Object.assign(S,s2);$('hint').textContent=st.h;
   if(S.src>=0||DS)loadSrc();else{if(regen)gen();go(true)}});
 $('src').addEventListener('change',e=>{S.src=+e.target.value;loadSrc()});
