@@ -2,195 +2,245 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ridge &amp; Lasso Lab</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;700;800&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-/* VOICE everyday learning tool, calm and exact
-   IDEA a lab bench: the experiment runs live in the big panel, instruments read it out around it
-   PICTURE the fitted curve over noisy points, redrawn as λ moves, with the unpenalized fit as a ghost
-   COLOUR oxford blue band and ink, white ground, pale panels, magenta for the penalized result; night #070f26
-   TYPE Red Hat Display 800 + Red Hat Text
-   LAYOUT laptop: band with title + model switch, plot (62%) beside controls, three instruments, coefficients + objective, table; phone: title, plot, controls */
-:root{color-scheme:light dark;--bg:light-dark(#fff,#070f26);--panel:light-dark(#f3f5fa,#0d1a3a);--ink:light-dark(#0b1f4b,#e6ebf7);--mute:light-dark(#56627f,#99a5c6);--line:light-dark(#d5dbe8,#24366a);--band:light-dark(#0b1f4b,#0a1736);--acc:light-dark(#e0115f,#ff5592);--blue:light-dark(#2347c8,#88a3ff);--ghost:light-dark(#8e97ad,#62709a)}
+/* Look: the FiveThirtyEight-style ggplot theme from the MATH 425 analyses.
+   Flat grey ground, no cards, no gridlines, L-shaped ink axes, headline titles.
+   Colour means a penalty and nothing else: ridge blue, lasso salmon, elastic net green, no penalty grey.
+   Whatever the chosen penalty touches (fit, λ, bars, paths, test error) takes its colour through --pen.
+   The truth, the data, text and controls are ink. Hover adds weight, not colour. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f0f0f0,#1b1b1b);--ink:light-dark(#3c3c3c,#e6e6e6);--sub:light-dark(#5a5a5a,#bdbdbd);--mute:light-dark(#6b6b6b,#a3a3a3);
+  --rule:light-dark(#c9c9c9,#3a3a3a);--band:light-dark(#e2e2e2,#2a2a2a);--onink:light-dark(#fff,#1b1b1b);--onpen:#2b0f0a;
+  --ridge:light-dark(#008fd5,#33a8ec);--ridgeT:light-dark(#0072ab,#33a8ec);
+  --lasso:light-dark(#f26b5a,#ff8a78);--lassoT:light-dark(#b83a28,#ff8a78);
+  --enet:light-dark(#77ab43,#8cc45a);--enetT:light-dark(#4a7323,#8cc45a);
+  --none:light-dark(#8b8b8b,#8a8a8a);--noneT:light-dark(#6b6b6b,#a3a3a3);
+  --pen:var(--lasso);--penT:var(--lassoT)}
+:root[data-pen=ridge]{--pen:var(--ridge);--penT:var(--ridgeT)}
+:root[data-pen=enet]{--pen:var(--enet);--penT:var(--enetT)}
+:root[data-pen=none]{--pen:var(--none);--penT:var(--noneT)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0}
-h2{font-size:22px;font-weight:700}
-h3{font-size:18px;font-weight:700}
-.band{padding-block:clamp(18px,3vw,36px);padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
-.wrap{max-width:1240px;margin:0 auto}
-header{background:var(--band);color:#fff}
-header .wrap{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between}
-header h1{font-size:clamp(32px,4.4vw,48px);font-weight:800}
-header p{margin:10px 0 0;color:#c8d2ec;max-width:62ch}
-.seg{display:inline-flex;flex-wrap:wrap;gap:3px;padding:3px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg)}
-.seg button,.btn{font:600 15px/1 "Red Hat Text",sans-serif;min-height:44px;padding:0 14px;border:0;border-radius:7px;background:transparent;color:var(--ink);cursor:pointer}
-.seg button:hover{background:var(--panel)}
-.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-header .seg{background:transparent;border-color:#3b5190}
-header .seg button{color:#fff;padding:0 18px}
-header .seg button:hover{background:#1c3470}
-header .seg button[aria-pressed=true]{background:#fff;color:#0b1f4b}
-button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.btn{border:1.5px solid var(--line);background:var(--bg)}
-.btn:hover{border-color:var(--ink)}
-.btn:disabled{opacity:.4;cursor:default;border-color:var(--line)}
-.steps{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.steps>span{font-weight:600;margin-right:4px}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,Arial,system-ui,sans-serif;overflow-x:clip}
+h1,h2{letter-spacing:-.015em;line-height:1.15;margin:0;font-weight:800}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+button{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+header{display:flex;flex-wrap:wrap;gap:16px 40px;align-items:flex-end;justify-content:space-between;padding:36px 0 20px;border-bottom:2px solid var(--ink)}
+header h1{font-size:clamp(32px,4.2vw,46px);letter-spacing:-.02em;line-height:1.05}
+header p{margin:10px 0 0;color:var(--sub);font-size:17px;max-width:62ch}
+.hctl{display:flex;align-items:center;gap:16px}
+.under{display:flex;flex-wrap:wrap}
+.under button{font-weight:500;min-height:44px;padding:0 16px;border:0;border-bottom:4px solid transparent;background:transparent;color:var(--mute);cursor:pointer}
+.under button:hover{color:var(--ink)}
+.under button[aria-pressed=true],.under button[aria-selected=true]{font-weight:700;color:var(--ink);border-bottom-color:var(--ink)}
+.icon{width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:1.5px solid var(--ink);border-radius:3px;background:transparent;cursor:pointer}
+.btn{font-weight:600;font-size:14px;min-height:44px;padding:0 14px;border:1.5px solid var(--ink);border-radius:3px;background:transparent;cursor:pointer}
+.btn:hover{background:var(--band)}
+.btn:disabled{border-color:var(--rule);color:var(--mute);cursor:default;background:transparent}
+.steps{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:18px}
+.steps>span{font-weight:700;font-size:15px;margin-right:6px}
 #hint{margin:10px 0 0;color:var(--mute);font-size:15px;min-height:1.55em}
-.main{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:20px;align-items:start}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
-.fig{position:relative;min-height:280px;margin-top:10px}
+.main{display:flex;flex-wrap:wrap;gap:32px;padding-top:24px;align-items:flex-start}
+.chart{flex:999 1 620px}
+aside{flex:1 1 340px;border-left:1px solid var(--rule);padding-left:28px}
+@media(min-width:1000px){.chart{position:sticky;top:12px}}
+.tabs{border-bottom:1px solid var(--rule)}
+.tabs button{font-size:15px;margin-bottom:-1px}
+#head{font-size:clamp(22px,2.4vw,28px);margin-top:20px}
+#sub{margin:6px 0 0;font-size:15px;color:var(--sub);max-width:75ch}
+.fig{position:relative;height:420px;margin-top:12px}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-#fit{min-height:420px}
-#sFit{cursor:crosshair}
-.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mute);margin-top:8px}
-.legend i{display:inline-block;width:20px;border-top:3px solid;vertical-align:middle;margin-right:6px}
-.legend i.d{border-top-style:dashed;border-top-width:2px}
-.legend b{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--blue);margin-right:6px;vertical-align:middle}
-.legend b.o{background:transparent;border:2px solid var(--blue)}
-.note{font-size:13px;color:var(--mute);margin:6px 0 0}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(8em,1fr));gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
-.stat b{display:block;font:700 clamp(22px,2.4vw,28px)/1.1 "Red Hat Display",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+#sFit{cursor:crosshair}#sFit.data{cursor:default}
+.legend{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 20px;font-size:14px;color:var(--sub);margin-top:8px}
+.legend span{display:flex;align-items:center;gap:7px}
+.legend i{display:inline-block;width:22px;border-top:3px solid var(--pen)}
+.legend i.d{border-top:2px dashed var(--ink)}
+.legend i.g{border-top:2.5px dotted var(--none)}
+.legend b{display:inline-block;width:10px;height:10px;border-radius:50%;background:color-mix(in srgb,var(--ink) 45%,transparent)}
+.legend b.o{background:transparent;border:2px solid var(--ink);width:9px;height:9px}
+.legend b.z{border-radius:2px;background:var(--band);outline:1px solid var(--rule)}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(8em,1fr));gap:12px;margin-top:18px;padding-top:14px;border-top:1px solid var(--rule)}
+.stat b{display:block;font-size:clamp(22px,2.4vw,30px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
 .stat span{font-size:13px;color:var(--mute)}
-.ctl{margin-top:16px}
-.ctl:first-child{margin-top:0}
-.lab{display:flex;justify-content:space-between;gap:8px;font-weight:600;font-size:15px;margin-bottom:6px}
+.stat.t b{color:var(--penT)}
+#story{margin:16px 0 0;padding-top:14px;border-top:1px solid var(--rule)}
+.grp{display:flex;flex-direction:column;gap:12px;padding:20px 0;border-top:1px solid var(--rule)}
+.grp:first-child{border-top:0;padding-top:0}
+.lab{display:flex;justify-content:space-between;gap:8px;font-weight:700;font-size:15px}
 .lab output{font-weight:500;color:var(--mute);font-variant-numeric:tabular-nums}
-.lam{font:800 clamp(30px,3.6vw,42px)/1 "Red Hat Display",sans-serif;color:var(--acc);font-variant-numeric:tabular-nums;white-space:nowrap}
-.ticks{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-top:-6px}
+.why{font-size:14px;color:var(--mute);margin:0}
+.why:empty{display:none}
+select{font:600 15px Inter,Arial,sans-serif;width:100%;min-height:44px;padding:0 10px;border:1.5px solid var(--ink);border-radius:3px;background:var(--bg);color:var(--ink)}
+.shape{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1.5px solid var(--ink);border-radius:3px;overflow:hidden}
+.shape button{font-size:14px;font-weight:600;min-height:64px;border:0;border-left:1px solid var(--ink);background:transparent;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.shape button:first-child{border-left:0}
+.shape button:hover{background:var(--band)}
+.shape button[aria-pressed=true]{background:var(--ink);color:var(--onink);font-weight:700}
+.pen{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.pen button{--c:var(--none);font-size:14px;font-weight:600;min-height:44px;padding:0 12px;border:1.5px solid var(--rule);border-radius:3px;background:transparent;cursor:pointer;display:flex;align-items:center;gap:8px;text-align:left}
+.pen button[data-v=ridge]{--c:var(--ridge)}.pen button[data-v=lasso]{--c:var(--lasso)}.pen button[data-v=enet]{--c:var(--enet)}
+.pen button i{flex:none;width:18px;height:4px;background:var(--c)}
+.pen button:hover{border-color:var(--c)}
+.pen button[aria-pressed=true]{background:var(--c);border-color:var(--c);color:var(--onpen);font-weight:700}
+.pen button[aria-pressed=true] i{background:var(--onpen)}
+.lamrow{display:flex;flex-wrap:wrap;gap:0 12px;align-items:baseline;justify-content:space-between}
+.lam{font-size:clamp(30px,3.4vw,40px);font-weight:800;line-height:1.1;color:var(--penT);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ticks{position:relative;display:block;height:1.5em;font-size:13px;color:var(--mute);margin-top:-4px}
+.ticks span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
 .off{opacity:.4}
-input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:40px;background:transparent;margin:0}
-input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--line)}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-8px;border-radius:50%;background:var(--ink);border:3px solid var(--panel)}
-input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--line)}
-input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--ink);border:3px solid var(--panel)}
-#lam::-webkit-slider-thumb{background:var(--acc);width:26px;height:26px;margin-top:-10px}
-#lam::-moz-range-thumb{background:var(--acc);width:20px;height:20px}
-.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
-#story{margin:16px 0 0;padding-top:14px;border-top:1px solid var(--line);font-size:16px}
-.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
-.cap{font-size:14px;color:var(--mute);margin:8px 0 0}
-.cap i{display:inline-block;width:16px;border-top:3px solid;vertical-align:middle;margin:0 4px 0 2px}
-.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
-.coef{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;gap:6px 12px;align-items:center;margin-top:12px;font-variant-numeric:tabular-nums}
-.coef .t{font-weight:600}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:32px;background:transparent;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:4px;background:var(--rule)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-7px;border-radius:50%;background:var(--ink);border:3px solid var(--bg)}
+input[type=range]::-moz-range-track{height:4px;background:var(--rule)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--ink);border:3px solid var(--bg)}
+#lam::-webkit-slider-thumb{background:var(--pen);width:24px;height:24px;margin-top:-10px}
+#lam::-moz-range-thumb{background:var(--pen);width:18px;height:18px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.lower{display:flex;flex-wrap:wrap;gap:40px;margin-top:44px;padding-top:24px;border-top:2px solid var(--ink)}
+.lower>div{flex:1 1 440px}
+.lower h2,.glance h2{font-size:24px}
+.coef{display:flex;flex-direction:column;gap:2px;margin-top:14px;font-size:15px;font-variant-numeric:tabular-nums}
+.coef .r{display:grid;grid-template-columns:minmax(3em,11em) minmax(0,1fr) 6.5em;gap:14px;align-items:center;padding:4px 8px;cursor:default}
+.coef .t{font-weight:600;overflow-wrap:anywhere}
 .coef .v{text-align:right;white-space:nowrap}
-.bar{position:relative;height:16px}
-.bar::before{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;border-left:1px solid var(--mute)}
-.bar i{position:absolute;top:0;bottom:0;background:var(--blue);border-radius:3px}
-.z{color:var(--mute);font-weight:400}
-.eq{font-size:17px;margin:12px 0 0;line-height:1.8}
-.eq .p1{border-bottom:3px solid var(--blue);padding-bottom:1px}
-.eq .p2{border-bottom:3px solid var(--acc);padding-bottom:1px}
-.eqv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
-pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;margin:8px 0 0;overflow-x:auto;font:14px/1.5 ui-monospace,Consolas,monospace}
-.codehead{display:flex;justify-content:space-between;align-items:end;gap:8px;margin-top:18px}
+.coef .z{color:var(--mute);font-weight:400}
+.coef .r.on{background:var(--band);outline:1.5px solid var(--ink)}
+.coef .r.on .t,.coef .r.on .v{font-weight:800}
+.bar{position:relative;height:14px}
+.bar::before{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;border-left:1px solid var(--ink)}
+.bar i{position:absolute;top:0;bottom:0;background:var(--pen)}
+.eq{font-size:17px;margin:14px 0 0;line-height:1.9}
+.eq .p1{border-bottom:3px solid var(--ink);padding-bottom:1px}
+.eq .p2{border-bottom:3px solid var(--pen);padding-bottom:1px}
+.eqv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
+.eqv .stat b{font-size:22px}
+.eqv .stat.t b{color:var(--penT)}
+.codehead{display:flex;justify-content:space-between;align-items:flex-end;gap:8px;margin-top:20px}
+pre{background:var(--band);padding:14px;margin:8px 0 0;overflow-x:auto;font:14px/1.5 Consolas,ui-monospace,monospace}
+.glance{margin-top:44px;padding-top:24px;border-top:2px solid var(--ink)}
 .scroll{overflow-x:auto}
-table{border-collapse:collapse;width:100%;margin-top:14px;font-size:15px}
-th,td{text-align:left;vertical-align:top;padding:10px 12px;border-top:1px solid var(--line)}
-thead th{border-top:0;border-bottom:2px solid var(--ink);font-family:"Red Hat Display",sans-serif;font-size:16px}
+table{border-collapse:collapse;width:100%;margin-top:14px;font-size:15px;line-height:1.45}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--rule)}
+thead th{border-bottom:4px solid var(--ink);font-size:16px}
+thead th.ridge{color:var(--ridgeT);border-bottom-color:var(--ridge)}
+thead th.lasso{color:var(--lassoT);border-bottom-color:var(--lasso)}
+thead th.enet{color:var(--enetT);border-bottom-color:var(--enet)}
+thead th:first-child{border-bottom-width:2px}
+tbody tr:last-child>*{border-bottom:2px solid var(--ink)}
 tbody th{font-weight:600;color:var(--mute);width:16%}
-footer{color:var(--mute);font-size:14px}
-svg text{font:13px "Red Hat Text",sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}
+footer{color:var(--mute);font-size:14px;padding:28px 0 48px}
+svg text{font:13px Inter,Arial,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
 svg text.k{fill:var(--ink);font-weight:600}
-.gl{stroke:var(--line)}
+svg text.p{fill:var(--penT);font-weight:700}
+.ax{fill:none;stroke:var(--ink);stroke-width:1.5}
 .zl{stroke:var(--mute);stroke-width:1}
-.tru{fill:none;stroke:var(--blue);stroke-width:1.6;stroke-dasharray:6 5;opacity:.75}
-.ghost{fill:none;stroke:var(--ghost);stroke-width:2.2;stroke-dasharray:2 4}
-.fitl{fill:none;stroke:var(--acc);stroke-width:3.4;stroke-linejoin:round}
-.ptr{fill:var(--blue)}
-.pte{fill:var(--panel);stroke:var(--blue);stroke-width:2}
-.add{stroke:var(--acc);stroke-width:2}
-.pl{fill:none;stroke:var(--blue);stroke-width:1.6;opacity:.55}
-.mk{stroke:var(--acc);stroke-width:2}
-.dot{fill:var(--acc)}
-.trl{fill:none;stroke:var(--blue);stroke-width:2.4}
-.tel{fill:none;stroke:var(--acc);stroke-width:2.4}
+.tru{fill:none;stroke:var(--ink);stroke-width:1.8;stroke-dasharray:7 5}
+.ghost{fill:none;stroke:var(--none);stroke-width:2.2;stroke-dasharray:2 4}
+.fitl{fill:none;stroke:var(--pen);stroke-width:3.4;stroke-linejoin:round}
+.ptr{fill:var(--ink);fill-opacity:.45}
+.pte{fill:none;stroke:var(--ink);stroke-opacity:.75;stroke-width:1.6}
+.add{fill-opacity:1}
+.pl{fill:none;stroke:var(--pen);stroke-width:1.6;opacity:.5}
+.pl.fade{opacity:.18}
+.pl.hi{opacity:1;stroke-width:3.2}
+.dot{fill:var(--pen)}
+.trl{fill:none;stroke:var(--ink);stroke-width:2;stroke-dasharray:7 5}
+.tel{fill:none;stroke:var(--pen);stroke-width:2.6}
 .cur{stroke:var(--ink);stroke-width:1.2;stroke-dasharray:4 4}
-.reg{fill:color-mix(in srgb,var(--blue) 20%,transparent);stroke:var(--blue);stroke-width:2}
-.ct{fill:none;stroke:var(--mute);stroke-width:1;opacity:.55}
+.reg{fill:color-mix(in srgb,var(--pen) 18%,transparent);stroke:var(--pen);stroke-width:2.2}
+.ct{fill:none;stroke:var(--mute);stroke-width:1;opacity:.6}
 .ct1{fill:none;stroke:var(--ink);stroke-width:1.8}
 .ink{fill:var(--ink)}
-select{font:600 16px/1.2 "Red Hat Text",sans-serif;width:100%;min-height:44px;padding:0 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
-select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.why{font-size:14px;color:var(--mute);margin:8px 0 0}
-.ticks{position:relative;display:block;height:1.5em}
-.ticks span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
-.coef .r{display:contents}
-.coef .r.on>*{color:var(--acc)}
-.coef .r.on .bar i{background:var(--acc)}
-.coef .t{overflow-wrap:anywhere;max-width:15em}
-.pl.hi{stroke:var(--acc);opacity:1;stroke-width:2.8}
-.okz{fill:color-mix(in srgb,var(--blue) 9%,transparent)}
-#sFit.data{cursor:default}
-@media(max-width:1000px){.trio{grid-template-columns:minmax(0,1fr)}.duo{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:680px){.main{grid-template-columns:minmax(0,1fr)}#fit{min-height:280px}}
-@media(max-width:600px){table{font-size:13px}th,td{padding:8px 6px}.eqv{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.okz{fill:var(--band)}
+@media(max-width:700px){aside{border-left:0;padding-left:0;border-top:2px solid var(--ink);padding-top:20px}.fig{height:300px}.tabs button{padding:0 10px;font-size:14px}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:8px 6px}}
 </style></head><body>
-
-<header class="band"><div class="wrap">
+<div class="wrap">
+<header>
   <div><h1>Ridge &amp; lasso lab</h1>
-  <p>Fit a polynomial to simulated points or a regression to a classic real dataset, then penalize the coefficients and watch the fit, the coefficients and the test error respond.</p></div>
-  <div class="seg" id="model" role="group" aria-label="Model"><button type="button" data-v="lin">Linear</button><button type="button" data-v="log">Logistic</button></div>
-</div></header>
-
-<section class="band" style="padding-bottom:0"><div class="wrap">
-  <div class="steps" id="steps"><span>Try these in order:</span></div>
-  <p id="hint">Pick a step to see a classic effect, or move the sliders yourself.</p>
-</div></section>
-
-<section class="band"><div class="wrap main">
-  <div class="card">
-    <h2 id="figT">Fit</h2>
-    <div class="fig" id="fit"><svg id="sFit" aria-label="Data and fitted curve"></svg></div>
-    <div class="legend" id="legend"><span><i style="border-color:var(--acc)"></i>Penalized fit</span><span><i class="d" style="border-color:var(--ghost)"></i>Same model, no penalty</span><span><i class="d" style="border-color:var(--blue)"></i>True curve</span><span><b></b>Training point</span><span><b class="o"></b>Test point (held out)</span></div>
-    <p class="note" id="fitNote">Simulated data: 30% of points are held out for testing. The frame stays fixed for each shape, so more noise visibly spreads the points; any that land outside show as arrows on the edge. Click the plot to add your own training point.</p>
-    <div class="stats" id="stats"></div>
+  <p>A curve makes the points, noise scatters them, and a model tries to guess the curve back. Penalize the guess and watch the fit, the coefficients and the test error respond.</p></div>
+  <div class="hctl">
+    <div class="under" id="model" role="group" aria-label="Model"><button type="button" data-v="lin">Linear</button><button type="button" data-v="log">Logistic</button></div>
+    <button type="button" class="icon" id="theme" aria-label="Switch to dark mode"></button>
   </div>
-  <div class="card">
-    <div class="ctl"><div class="lab"><label for="src">Data</label></div><select id="src"></select><p class="why" id="why"></p></div>
-    <div class="ctl"><div class="lab">Penalty</div>
-      <div class="seg" id="pen" role="group" aria-label="Penalty"><button type="button" data-v="none">None</button><button type="button" data-v="ridge">Ridge</button><button type="button" data-v="lasso">Lasso</button><button type="button" data-v="enet">Elastic net</button></div></div>
-    <div class="ctl" id="lamBox"><div class="lam" id="lamv">λ</div>
-      <input type="range" id="lam" min="-4" max="1" step="0.05" aria-label="Penalty strength lambda, log scale">
-      <div class="ticks" id="lamTicks"></div></div>
-    <div class="ctl" id="arow"><div class="lab"><label for="alpha">Mix α (0 = ridge, 1 = lasso)</label><output id="alv"></output></div><input type="range" id="alpha" min="0.05" max="0.95" step="0.05"></div>
-    <div id="simCtl"><div class="ctl"><div class="lab"><label for="deg">Polynomial degree</label><output id="degv"></output></div><input type="range" id="deg" min="1" max="12" step="1"></div>
-    <div class="ctl"><div class="lab">True shape</div><div class="seg" id="shape" role="group" aria-label="True shape"></div></div>
-    <div class="ctl"><div class="lab"><label for="noise" id="noiseL">Noise</label><output id="nzv"></output></div><input type="range" id="noise" min="0.02" max="1" step="0.01"></div>
-    <div class="ctl"><div class="lab"><label for="npts">Points</label><output id="npv"></output></div><input type="range" id="npts" min="20" max="100" step="5"></div></div>
-    <div class="row"><button type="button" class="btn" id="newS">New sample</button><button type="button" class="btn" id="undo">Undo added point</button><button type="button" class="btn" id="best">Go to best λ</button></div>
+</header>
+
+<div class="steps" id="steps"><span>Try these in order:</span></div>
+<p id="hint">Pick a step to see a classic effect, or move the sliders yourself.</p>
+
+<div class="main">
+  <div class="chart">
+    <div class="tabs under" id="tabs" role="tablist" aria-label="Chart">
+      <button type="button" role="tab" id="t-fit" data-t="fit" aria-controls="pFit" aria-selected="true">Fit</button>
+      <button type="button" role="tab" id="t-path" data-t="path" aria-controls="pPath" aria-selected="false" tabindex="-1">Coefficient paths</button>
+      <button type="button" role="tab" id="t-err" data-t="err" aria-controls="pErr" aria-selected="false" tabindex="-1">Error across λ</button>
+      <button type="button" role="tab" id="t-geo" data-t="geo" aria-controls="pGeo" aria-selected="false" tabindex="-1">Why lasso lands on zero</button>
+    </div>
+    <h2 id="head" aria-live="polite"></h2>
+    <p id="sub"></p>
+    <div id="pFit" role="tabpanel" aria-labelledby="t-fit">
+      <div class="fig" id="fit"><svg id="sFit" aria-label="Data and fitted curve"></svg></div>
+      <div class="legend" id="legend"></div>
+      <p class="note" id="fitNote"></p>
+    </div>
+    <div id="pPath" role="tabpanel" aria-labelledby="t-path" hidden><div class="fig" id="fPath"><svg id="sPath" aria-label="Coefficient paths across lambda"></svg></div></div>
+    <div id="pErr" role="tabpanel" aria-labelledby="t-err" hidden><div class="fig" id="fErr"><svg id="sErr" aria-label="Training and test error across lambda"></svg></div></div>
+    <div id="pGeo" role="tabpanel" aria-labelledby="t-geo" hidden><div class="fig" id="fGeo"><svg id="sGeo" aria-label="Penalty region and loss contours"></svg></div><p class="note" id="geoCap"></p></div>
+    <div class="stats" id="stats"></div>
     <p id="story"></p>
   </div>
-</div></section>
 
-<section class="band" style="padding-top:0"><div class="wrap trio">
-  <div class="card"><h3>Coefficient paths</h3><div class="fig" id="fPath"><svg id="sPath"></svg></div>
-    <p class="cap">One line per coefficient as λ grows to the right; the magenta line is your λ. Ridge bends them toward zero, lasso snaps them to zero one at a time. Vertical scale is stretched so big and small both show.</p></div>
-  <div class="card"><h3>Error across λ</h3><div class="fig" id="fErr"><svg id="sErr"></svg></div>
-    <p class="cap"><i style="border-color:var(--blue)"></i>training <i style="border-color:var(--acc)"></i>test. Too little λ overfits: training error is low but test error is high on the left. Too much underfits: both rise on the right.</p></div>
-  <div class="card"><h3>Why lasso lands on zero</h3><div class="fig" id="fGeo"><svg id="sGeo"></svg></div>
-    <p class="cap" id="geoCap"></p></div>
-</div></section>
+  <aside>
+    <div class="grp">
+      <div class="shape" id="shape" role="group" aria-label="True curve"></div>
+      <label class="lab" for="src">Data</label>
+      <select id="src"></select>
+      <p class="why" id="why"></p>
+    </div>
+    <div class="grp">
+      <div id="simObs" class="grp" style="padding:0;border:0">
+        <div><div class="lab"><label for="noise" id="noiseL">Noise</label><output id="nzv"></output></div><input type="range" id="noise" min="0.02" max="1" step="0.01"></div>
+        <div><div class="lab"><label for="npts">Points</label><output id="npv"></output></div><input type="range" id="npts" min="20" max="100" step="5"></div>
+      </div>
+      <div class="row"><button type="button" class="btn" id="newS">New sample</button><button type="button" class="btn" id="undo">Remove my last point</button></div>
+      <p class="why" id="addHint">Click the chart to add a point of your own.</p>
+    </div>
+    <div class="grp">
+      <div id="simDeg"><div class="lab"><label for="deg">Polynomial degree</label><output id="degv"></output></div><input type="range" id="deg" min="1" max="12" step="1"></div>
+      <div class="lab" id="penL">Penalty</div>
+      <div class="pen" id="pen" role="group" aria-labelledby="penL"><button type="button" data-v="none"><i></i>None</button><button type="button" data-v="ridge"><i></i>Ridge (L2)</button><button type="button" data-v="lasso"><i></i>Lasso (L1)</button><button type="button" data-v="enet"><i></i>Elastic net</button></div>
+      <div id="lamBox">
+        <div class="lamrow"><label for="lam" class="lab">Penalty strength</label><span class="lam" id="lamv">λ</span></div>
+        <input type="range" id="lam" min="-4" max="1" step="0.05" aria-label="Penalty strength lambda, log scale">
+        <div class="ticks" id="lamTicks"></div>
+      </div>
+      <div id="arow"><div class="lab"><label for="alpha">Mix α (0 = ridge, 1 = lasso)</label><output id="alv"></output></div><input type="range" id="alpha" min="0.05" max="0.95" step="0.05"></div>
+      <div class="row"><button type="button" class="btn" id="best">Go to best λ</button></div>
+    </div>
+  </aside>
+</div>
 
-<section class="band" style="padding-top:0"><div class="wrap duo">
-  <div class="card"><h3>Coefficients at this λ</h3>
-    <p class="note">On standardized features (mean 0, sd 1), so their sizes compare fairly. Point at a row to trace it in the coefficient paths. <span id="icpt"></span></p>
+<div class="lower">
+  <div><h2>Coefficients at this λ</h2>
+    <p class="note">On standardized features (mean 0, sd 1), so their sizes compare fairly. Bars point right for positive, left for negative. Point at a row to trace it under Coefficient paths. <span id="icpt"></span></p>
     <div class="coef" id="coef"></div></div>
-  <div class="card"><h3>What is being minimized</h3>
+  <div><h2>What is being minimized</h2>
     <div class="eq" id="eq"></div>
     <div class="eqv" id="eqv"></div>
     <div class="codehead"><strong>The same fit in R</strong><button type="button" class="btn" id="copy">Copy</button></div>
     <pre id="rcode"></pre>
     <p class="note">This page uses glmnet's scaling of λ and standardizes features the same way. glmnet reports coefficients back on the original x scale, so its numbers differ from the standardized ones here.</p></div>
-</div></section>
+</div>
 
-<section class="band" style="padding-top:0"><div class="wrap">
+<div class="glance">
   <h2>Ridge and lasso at a glance</h2>
   <div class="scroll"><table>
-    <thead><tr><th></th><th>Ridge (L2)</th><th>Lasso (L1)</th><th>Elastic net</th></tr></thead>
+    <thead><tr><th></th><th class="ridge">Ridge (L2)</th><th class="lasso">Lasso (L1)</th><th class="enet">Elastic net</th></tr></thead>
     <tbody>
       <tr><th>Penalty</th><td>λ · ½ Σ βⱼ²</td><td>λ · Σ |βⱼ|</td><td>λ · [α Σ |βⱼ| + ½(1 − α) Σ βⱼ²]</td></tr>
       <tr><th>Constraint shape</th><td>Circle (a sphere in more dimensions)</td><td>Diamond with corners on the axes</td><td>Diamond with bulging sides</td></tr>
@@ -200,7 +250,8 @@ select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
       <tr><th>Reach for it when</th><td>Many small effects, or multicollinearity</td><td>You expect few real predictors and want a simpler model</td><td>Many correlated predictors and you still want selection</td></tr>
     </tbody></table></div>
   <p class="note" style="margin-top:12px">Both need standardized predictors, and the intercept is never penalized. This lab picks "best λ" with the held-out test points so you can see the trade-off; in real work choose λ by cross-validation (cv.glmnet) and keep the test set untouched until the end.</p>
-</div></section>
+</div>
+</div>
 
 <script>
 {
@@ -213,8 +264,10 @@ const soft=(g,l)=>Math.sign(g)*Math.max(Math.abs(g)-l,0);
 const fmt=v=>!isFinite(v)?'n/a':Math.abs(v)>=1000?v.toExponential(1):Math.abs(v)>=100?v.toFixed(0):Math.abs(v)>=10?v.toFixed(1):v.toFixed(3);
 const fmtC=v=>Math.abs(v)>=1000?v.toExponential(2):Math.abs(v)<0.001?v.toExponential(1):v.toPrecision(3);
 const fmtL=l=>String(+l.toPrecision(2));
-const SHAPES={lin:[{n:'Wave',f:x=>Math.sin(2.6*x)},{n:'Cubic',f:x=>1.8*x**3-1.1*x},{n:'Line',f:x=>0.8*x}],
-  log:[{n:'Threshold',f:x=>2*(x-0.15)},{n:'Middle band',f:x=>1.4-4.5*x*x},{n:'Wave',f:x=>1.6*Math.sin(3.4*x)}]};
+const SHAPES={lin:[{n:'Line',f:x=>0.8*x,ic:'M2,14 L38,2'},{n:'Wave',f:x=>Math.sin(2.6*x),ic:'M2,8 C8,-2 12,-2 20,8 S32,18 38,8'},{n:'Cubic',f:x=>1.8*x**3-1.1*x,ic:'M2,15 C10,0 14,4 20,8 S30,16 38,1'}],
+  log:[{n:'Threshold',f:x=>2*(x-0.15),ic:'M2,14 L12,14 C18,14 22,2 28,2 L38,2'},{n:'Middle band',f:x=>1.4-4.5*x*x,ic:'M2,14 C12,14 14,2 20,2 S28,14 38,14'},{n:'Wave',f:x=>1.6*Math.sin(3.4*x),ic:'M2,8 C8,-2 12,-2 20,8 S32,18 38,8'}]};
+const PN={none:'No penalty',ridge:'Ridge',lasso:'Lasso',enet:'Elastic net'};
+let TAB='fit';
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const CARS={cyl:'Number of cylinders',disp:'Displacement (cu. in.)',hp:'Gross horsepower',drat:'Rear axle ratio',wt:'Weight (1000 lb)',qsec:'Quarter-mile time (s)',vs:'Straight engine (1) or V (0)',am:'Manual transmission (1)',gear:'Forward gears',carb:'Carburetors',mpg:'Miles per US gallon'};
 const DATA={lin:[
@@ -234,17 +287,16 @@ const DATA={lin:[
    d:{npreg:'Number of pregnancies',glu:'Plasma glucose',bp:'Diastolic blood pressure',skin:'Triceps skinfold (mm)',bmi:'Body mass index',ped:'Diabetes pedigree function',age:'Age (years)'}},
   {f:'mtcars-am',s:'mtcars',name:'Cars: manual or automatic (mtcars)',pos:'manual',neg:'automatic',d:CARS,src:'Motor Trend road tests, 1974 (R: datasets::mtcars)',
    why:'Ten specs for 32 cars split the two classes perfectly, so plain logistic regression has no finite answer (R warns that fitted probabilities are 0 or 1). Any penalty fixes it.',r:'X <- as.matrix(mtcars[, names(mtcars) != "am"])\ny <- mtcars$am'}]};
-const LEG_SIM=$('legend').innerHTML,NOTE_SIM=$('fitNote').textContent;
 const STEPS=[
-  {t:'Overfit on purpose',s:{model:'lin',shape:0,noise:0.3,n:40,deg:12,pen:'none'},h:'Twelve polynomial terms and no penalty: the grey curve threads the training points and swings wildly between them. Note the test error.'},
-  {t:'Calm it with ridge',s:{model:'lin',shape:0,noise:0.3,n:40,deg:12,pen:'ridge',lg:-2.5},h:'Same twelve terms, small ridge penalty. The magenta curve smooths out and test error falls, yet every coefficient is still non-zero.'},
-  {t:'Let lasso pick terms',s:{model:'lin',shape:0,noise:0.3,n:40,deg:12,pen:'lasso',lg:-2.5},h:'Lasso sets most coefficients to exactly zero. Check the coefficient list: only a few powers of x survive.'},
-  {t:'Push λ too far',s:{model:'lin',shape:0,noise:0.3,n:40,deg:12,pen:'ridge',lg:0.5},h:'Now the penalty dominates: the curve flattens toward the mean and both errors rise. That is underfitting.'},
+  {t:'Overfit on purpose',s:{model:'lin',shape:1,noise:0.3,n:40,deg:12,pen:'none'},h:'Twelve polynomial terms and no penalty: the grey fit threads the training points and swings wildly between them. Note the test error.'},
+  {t:'Calm it with ridge',s:{model:'lin',shape:1,noise:0.3,n:40,deg:12,pen:'ridge',lg:-2.5},h:'Same twelve terms, small ridge penalty. The fit turns ridge blue, smooths out and test error falls, yet every coefficient is still non-zero.'},
+  {t:'Let lasso pick terms',s:{model:'lin',shape:1,noise:0.3,n:40,deg:12,pen:'lasso',lg:-2.5},h:'Lasso sets most coefficients to exactly zero. Check the coefficient list: only a few powers of x survive.'},
+  {t:'Push λ too far',s:{model:'lin',shape:1,noise:0.3,n:40,deg:12,pen:'ridge',lg:0.5},h:'Now the penalty dominates: the curve flattens toward the mean and both errors rise. That is underfitting.'},
   {t:'Logistic that never settles',s:{model:'log',shape:0,noise:0.12,n:40,deg:3,pen:'none',seed:8},h:'The training classes happen to separate perfectly, so maximum likelihood wants an infinitely steep step and the coefficients balloon. Test points on the wrong side of that step get a huge log-loss.'},
   {t:'Fix it with a penalty',s:{model:'log',shape:0,noise:0.12,n:40,deg:3,pen:'ridge',lg:-2.4,seed:8},h:'A small ridge penalty gives the likelihood a finite best answer: a steep but sensible S-curve with modest coefficients, and far lower test log-loss.'},
   {t:'Real data: tangled car specs',s:{model:'lin',src:0,pen:'ridge',seed:4},h:'Ten overlapping specs for 32 cars. Flip between None and Ridge: with no penalty, manual transmission and straight engines get negative coefficients (both go with better mileage in the raw data) and test MSE on this split is about four times higher.'},
   {t:'Real data: 30 tumour measurements',s:{model:'log',src:0,pen:'lasso',seed:4},h:'At the best λ lasso still keeps about 19 of the 30 measurements. Drag λ right and watch the paths: near λ = 0.03 only 5 remain and test accuracy is still about 95%. With no penalty, test log-loss is ten times worse.'}];
-const S={model:'lin',src:-1,pen:'lasso',lg:-2,a:0.5,deg:9,shape:0,noise:0.3,n:40,seed:4};
+const S={model:'lin',src:-1,pen:'lasso',lg:-2,a:0.5,deg:9,shape:1,noise:0.3,n:40,seed:4};
 let G=[],LMAX=1,SPAN=5,DS=null,NF=9,HI=-1;
 let COLS=[],D={x:[],y:[],te:[]},ADD=[],mu=[],sd=[],Xtr=[],ytr=[],Xte=[],yte=[],OLS=null,P=null,CUR=null,BEST=null,FS=null;
 let rs=1;const rnd=()=>(rs=rs*16807%2147483647)/2147483647;
@@ -352,7 +404,8 @@ function drawData(s,W,H){
   if(!lg){
     const lo0=Math.min(...D.y),hi0=Math.max(...D.y),pd=(hi0-lo0)*0.08,a=lo0-pd,b=hi0+pd,m={l:52,r:14,t:14,b:30};
     const xs=v=>m.l+(v-a)/(b-a)*(W-m.l-m.r),ys=v=>m.t+(b-v)/(b-a)*(H-m.t-m.b);
-    h+=nice(a,b,W<520?4:6).map(v=>`<line class="gl" x1="${m.l}" x2="${W-m.r}" y1="${ys(v)}" y2="${ys(v)}"/><text x="${m.l-8}" y="${ys(v)+4}" text-anchor="end">${v}</text><text x="${xs(v)}" y="${H-8}" text-anchor="middle">${v}</text>`).join('');
+    h+=nice(a,b,W<520?4:6).map(v=>`<text x="${m.l-8}" y="${ys(v)+4}" text-anchor="end">${v}</text><text x="${xs(v)}" y="${H-8}" text-anchor="middle">${v}</text>`).join('');
+    h+=`<path class="ax" d="M${m.l},${m.t} V${H-m.b} H${W-m.r}"/>`;
     h+=`<line class="tru" x1="${xs(a)}" y1="${ys(a)}" x2="${xs(b)}" y2="${ys(b)}"/>`;
     h+=ps.map((p,i)=>{const cls=D.te[i]?'pte':'ptr',cy=ys(D.y[i]).toFixed(1);
       if(p<a||p>b){const L=p<a;return`<path class="${cls}" d="M${L?m.l:W-m.r},${cy} l${L?10:-10},-6 v12 z"/>`}
@@ -361,7 +414,7 @@ function drawData(s,W,H){
   }else{
     const m={l:12,r:14,t:26,b:30},gap=28,bh=(H-m.t-m.b-gap)/2,t1=m.t,t0=m.t+bh+gap,xs=p=>m.l+p*(W-m.l-m.r),mid=xs(0.5);
     h+=`<rect class="okz" x="${mid}" y="${t1}" width="${W-m.r-mid}" height="${bh}"/><rect class="okz" x="${m.l}" y="${t0}" width="${mid-m.l}" height="${bh}"/>`;
-    h+=[0,0.25,0.5,0.75,1].map(v=>`<line class="gl" x1="${xs(v)}" x2="${xs(v)}" y1="${t1}" y2="${t0+bh}"/><text x="${xs(v)}" y="${H-8}" text-anchor="${v===0?'start':v===1?'end':'middle'}">${v}</text>`).join('');
+    h+=`<path class="ax" d="M${m.l},${t0+bh} H${W-m.r}"/>`+[0,0.25,0.5,0.75,1].map(v=>`<text x="${xs(v)}" y="${H-8}" text-anchor="${v===0?'start':v===1?'end':'middle'}">${v}</text>`).join('');
     h+=`<line class="cur" x1="${mid}" x2="${mid}" y1="${t1}" y2="${t0+bh}"/><text class="k" x="${m.l}" y="${t1-9}">Actually ${esc(md.pos)}</text><text class="k" x="${m.l}" y="${t0-9}">Actually ${esc(md.neg)}</text>`;
     h+=ps.map((p,i)=>{const j=((i*7919)%997/997-0.5)*(bh-12),cy=(D.y[i]?t1:t0)+bh/2+j;return`<circle class="${D.te[i]?'pte':'ptr'}" cx="${xs(p).toFixed(1)}" cy="${cy.toFixed(1)}" r="${big?3.2:4.5}"/>`}).join('');
   }
@@ -379,15 +432,14 @@ function drawFit(){
   const curve=g=>{const p=[];for(let i=0;i<=240;i++){const x=-1.05+2.1*i/240;p.push([xs(x),ys(Math.min(hi,Math.max(lo,g(x))))])}return pathD(p)};
   const yt=lg?[0,0.5,1]:nice(y0,y1,H<320?4:6);
   let h=`<defs><clipPath id="cpF"><rect x="${m.l}" y="${m.t}" width="${W-m.l-m.r}" height="${H-m.t-m.b}"/></clipPath></defs>`;
-  h+=yt.map(v=>`<line class="gl" x1="${m.l}" x2="${W-m.r}" y1="${ys(v)}" y2="${ys(v)}"/><text x="${m.l-8}" y="${ys(v)+4}" text-anchor="end">${v}</text>`).join('');
+  h+=yt.map(v=>`<text x="${m.l-8}" y="${ys(v)+4}" text-anchor="end">${v}</text>`).join('');
+  h+=`<path class="ax" d="M${m.l},${m.t} V${H-m.b} H${W-m.r}"/>`;
   h+=[-1,-0.5,0,0.5,1].map(v=>`<text x="${xs(v)}" y="${H-8}" text-anchor="middle">${v}</text>`).join('');
-  h+=`<g clip-path="url(#cpF)"><path class="tru" d="${curve(lg?x=>sig(f(x)/S.noise):f)}"/>`;
-  if(S.pen!=='none')h+=`<path class="ghost" d="${curve(x=>pr(OLS,feat(x)))}"/>`;
-  h+=`<path class="fitl" d="${curve(x=>pr(CUR,feat(x)))}"/></g>`;
+  const lines=`<g clip-path="url(#cpF)"><path class="tru" d="${curve(lg?x=>sig(f(x)/S.noise):f)}"/>`+(S.pen!=='none'?`<path class="ghost" d="${curve(x=>pr(OLS,feat(x)))}"/>`:'')+`<path class="fitl" d="${curve(x=>pr(CUR,feat(x)))}"/></g>`;
   h+=D.x.map((x,i)=>{const y=D.y[i]+(lg?(((i*37)%11)-5)*0.008:0),cx=xs(x).toFixed(1),cls=`${D.te[i]?'pte':'ptr'}${ADD.includes(i)?' add':''}`;
     if(y>y1||y<y0){const up=y>y1;return`<path class="${cls}" d="M${cx},${up?m.t:H-m.b} l-6,${up?10:-10} h12 z"/>`}
     return`<circle class="${cls}" cx="${cx}" cy="${ys(y).toFixed(1)}" r="${ADD.includes(i)?6:4.5}"/>`}).join('');
-  s.innerHTML=h;
+  s.innerHTML=h+lines;
 }
 function drawPath(){
   const s=$('sPath'),W=s.clientWidth,H=s.clientHeight;if(!W||!CUR)return;
@@ -395,10 +447,10 @@ function drawPath(){
   const m={l:44,r:10,t:12,b:28},{xs,h:xl}=lamAxis(W,H,m),T=v=>Math.asinh(v/0.5);
   let mx=T(1);P.forEach(p=>p.b.forEach(v=>mx=Math.max(mx,Math.abs(T(v)))));
   const ys=v=>m.t+(mx-T(v))/(2*mx)*(H-m.t-m.b);
-  let h=[-1000,-100,-10,-1,0,1,10,100,1000].filter(v=>Math.abs(T(v))<=mx).map(v=>`<line class="${v?'gl':'zl'}" x1="${m.l}" x2="${W-m.r}" y1="${ys(v)}" y2="${ys(v)}"/><text x="${m.l-6}" y="${ys(v)+4}" text-anchor="end">${v}</text>`).join('')+xl;
-  for(let j=0;j<NF;j++)if(j!==HI)h+=`<path class="pl" d="${pathD(P.map(p=>[xs(p.lg),ys(p.b[j])]))}"/>`;
+  let h=`<path class="ax" d="M${m.l},${m.t} V${H-m.b} H${W-m.r}"/><line class="zl" x1="${m.l}" x2="${W-m.r}" y1="${ys(0)}" y2="${ys(0)}"/>`+[-1000,-100,-10,-1,0,1,10,100,1000].filter(v=>Math.abs(T(v))<=mx).map(v=>`<text x="${m.l-6}" y="${ys(v)+4}" text-anchor="end">${v}</text>`).join('')+xl;
+  for(let j=0;j<NF;j++)if(j!==HI)h+=`<path class="pl${HI>=0?' fade':''}" d="${pathD(P.map(p=>[xs(p.lg),ys(p.b[j])]))}"/>`;
   if(HI>=0)h+=`<path class="pl hi" d="${pathD(P.map(p=>[xs(p.lg),ys(p.b[HI])]))}"/>`;
-  const cx=xs(S.lg);h+=`<line class="mk" x1="${cx}" x2="${cx}" y1="${m.t}" y2="${H-m.b}"/>`+CUR.b.map(v=>`<circle class="dot" cx="${cx}" cy="${ys(v)}" r="3.5"/>`).join('');
+  const cx=xs(S.lg),Rl=cx>W*0.8;h+=`<line class="cur" x1="${cx}" x2="${cx}" y1="${m.t}" y2="${H-m.b}"/><text class="k" x="${cx+(Rl?-6:6)}" y="${m.t+12}" text-anchor="${Rl?'end':'start'}">your λ</text>`+CUR.b.map(v=>`<circle class="dot" cx="${cx}" cy="${ys(v)}" r="3.5"/>`).join('');
   if(HI>=0){const R=cx>W*0.6;h+=`<text class="k" x="${cx+(R?-8:8)}" y="${Math.max(m.t+12,ys(CUR.b[HI])-8)}" text-anchor="${R?'end':'start'}">${esc(nm(HI))}</text>`}
   s.innerHTML=h;
 }
@@ -408,12 +460,16 @@ function drawErr(){
   const m={l:46,r:10,t:14,b:28},{xs,h:xl}=lamAxis(W,H,m),hasT=yte.length>0;
   const top=Math.max(P[0].tr,hasT?P[0].te:0)*1.3||1,ys=v=>m.t+(1-v/top)*(H-m.t-m.b);
   let h=`<defs><clipPath id="cpE"><rect x="${m.l}" y="${m.t-2}" width="${W-m.l-m.r}" height="${H-m.t-m.b+4}"/></clipPath></defs>`;
-  h+=nice(0,top,4).map(v=>`<line class="${v?'gl':'zl'}" x1="${m.l}" x2="${W-m.r}" y1="${ys(v)}" y2="${ys(v)}"/><text x="${m.l-6}" y="${ys(v)+4}" text-anchor="end">${v}</text>`).join('')+xl;
+  h+=`<path class="ax" d="M${m.l},${m.t} V${H-m.b} H${W-m.r}"/>`+nice(0,top,4).map(v=>`<text x="${m.l-6}" y="${ys(v)+4}" text-anchor="end">${v}</text>`).join('')+xl;
   h+=`<g clip-path="url(#cpE)"><path class="trl" d="${pathD(P.map(p=>[xs(p.lg),ys(p.tr)]))}"/>`;
   if(hasT)h+=`<path class="tel" d="${pathD(P.map(p=>[xs(p.lg),ys(p.te)]))}"/>`;
-  h+='</g>';const cx=xs(S.lg);h+=`<line class="cur" x1="${cx}" x2="${cx}" y1="${m.t}" y2="${H-m.b}"/>`;
-  if(hasT&&BEST){const bx=xs(BEST.lg),by=ys(BEST.te),an=bx>W*0.6?'end':bx<W*0.35?'start':'middle';
-    h+=`<circle class="dot" cx="${bx}" cy="${by}" r="5"/><text class="k" x="${bx}" y="${Math.max(m.t+12,by-12)}" text-anchor="${an}">lowest test error</text>`}
+  h+='</g>';
+  if(hasT&&BEST){const bx=xs(BEST.lg),R=bx>W*0.7;h+=`<line class="cur" x1="${bx}" x2="${bx}" y1="${m.t}" y2="${H-m.b}"/><text class="k" x="${bx+(R?-6:6)}" y="${m.t+12}" text-anchor="${R?'end':'start'}">lowest test error</text>`}
+  const Lp=P[P.length-1],cl=v=>Math.min(H-m.b-6,Math.max(m.t+14,v)),yTr=ys(Lp.tr),yTe=hasT?ys(Lp.te):0,trUp=!hasT||yTr<yTe;
+  h+=`<text class="k" x="${m.l+8}" y="${cl(yTr+(trUp?-10:18))}">Training</text>`;
+  if(hasT)h+=`<text class="p" x="${m.l+8}" y="${cl(yTe+(trUp?18:-10))}">Test</text>`;
+  const cx=xs(S.lg),k=Math.min(G.length-1,Math.max(0,Math.round((LMAX-S.lg)/0.125))),cy=ys(Math.min(top,hasT?P[k].te:P[k].tr));
+  h+=`<circle class="dot" cx="${cx}" cy="${cy}" r="6"/>`;
   s.innerHTML=h;
 }
 const BH=[1.5,0.25],GA=[[1,0.6],[0.6,1.2]],L21=0.6,L22=Math.sqrt(1.2-0.36);
@@ -461,7 +517,7 @@ function words(){
   const trC=err(CUR,Xtr,ytr),teC=err(CUR,Xte,yte),teO=err(OLS,Xte,yte),name=lg?'log-loss':'MSE';
   const st=lg?[['Training log-loss',fmt(trC)],['Test log-loss',fmt(teC)],['Test accuracy',isFinite(acc(CUR,Xte,yte))?Math.round(acc(CUR,Xte,yte)*100)+'%':'n/a'],[(isData()?'Predictors':'Terms')+' kept',`${k} of ${d}`]]
     :[['Training MSE',fmt(trC)],['Test MSE',fmt(teC)],[(isData()?'Predictors':'Terms')+' kept',`${k} of ${d}`],['Σ|β|',fmt(L1)]];
-  $('stats').innerHTML=st.map(([a,v])=>`<div class="stat"><b>${v}</b><span>${a}</span></div>`).join('');
+  $('stats').innerHTML=st.map(([a,v])=>`<div class="stat${/^Test (MSE|log)/.test(a)?' t':''}"><b>${v}</b><span>${a}</span></div>`).join('');
   let t;
   if(S.pen==='none'){t=isData()?`No penalty: plain ${lg?'maximum likelihood':'least squares'} using all ${d} predictors.`:`No penalty: plain ${lg?'maximum likelihood':'least squares'} with ${d} polynomial term${d>1?'s':''}.`;
     if(lg&&Math.max(...b.map(Math.abs))>40)t+=' The classes are (nearly) perfectly separable, so the likelihood keeps improving as coefficients grow; they stop only because the solver gives up.';
@@ -474,12 +530,13 @@ function words(){
   if(S.pen!=='none'&&isFinite(teC)){t+=` Test ${name} is ${fmt(teC)}, against ${fmt(teO)} with no penalty.`;
     if(BEST){if(teC>BEST.te*1.15&&S.lg>BEST.lg)t+=' λ is past the sweet spot: the model is underfitting.';else if(teC>BEST.te*1.15)t+=' λ is below the sweet spot: some overfitting remains.';else t+=' This is close to the best λ for this sample.'}}
   $('story').textContent=t;
+  heads({lg,d,tw,k,trC,teC,teO,name});
   const lam=10**S.lg,al=alphaOf();
   const lossT=lg?'−(1/n) Σ [ yᵢ log p̂ᵢ + (1 − yᵢ) log(1 − p̂ᵢ) ]':'(1/2n) Σ (yᵢ − ŷᵢ)²';
   const penT={none:'',ridge:'λ · ½ Σ βⱼ²',lasso:'λ · Σ |βⱼ|',enet:'λ · [ α Σ |βⱼ| + ½(1 − α) Σ βⱼ² ]'}[S.pen];
   $('eq').innerHTML=`minimize over β:&nbsp; <span class="p1">${lossT}</span>${penT?` &nbsp;+&nbsp; <span class="p2">${penT}</span>`:''}`;
   const lossV=lg?trC:trC/2,penV=S.pen==='none'?0:lam*(al*L1+(1-al)/2*b.reduce((s,v)=>s+v*v,0));
-  $('eqv').innerHTML=[['Fit term',lossV],['Penalty term',penV],['Total',lossV+penV]].map(([a,v])=>`<div class="stat"><b>${fmt(v)}</b><span>${a}</span></div>`).join('');
+  $('eqv').innerHTML=[['Fit term',lossV],['Penalty term',penV],['Total',lossV+penV]].map(([a,v])=>`<div class="stat${a==='Penalty term'?' t':''}"><b>${fmt(v)}</b><span>${a}</span></div>`).join('');
   const fam=lg?', family = "binomial"':'';
   if(isData()){const mr=meta().r;$('rcode').textContent=S.pen==='none'?`${mr}\nfit <- ${lg?'glm(y ~ X, family = binomial)':'lm(y ~ X)'}\nsummary(fit)`
     :`library(glmnet)\n${mr}\nfit <- glmnet(X, y${fam}, alpha = ${al}, lambda = ${fmtL(lam)})\ncoef(fit)\n\n# choosing lambda the honest way:\ncv <- cv.glmnet(X, y${fam}, alpha = ${al})\ncv$lambda.min`;return}
@@ -487,17 +544,46 @@ function words(){
     ?(lg?`fit <- glm(y ~ poly(x, ${d}, raw = TRUE), family = binomial)`:`fit <- lm(y ~ poly(x, ${d}, raw = TRUE))`)+'\nsummary(fit)'
     :`library(glmnet)\nX <- poly(x, ${d}, raw = TRUE)\nfit <- glmnet(X, y${fam}, alpha = ${al}, lambda = ${fmtL(lam)})\ncoef(fit)\n\n# choosing lambda the honest way:\ncv <- cv.glmnet(X, y${fam}, alpha = ${al})\ncv$lambda.min`+(d===1?'\n# note: glmnet needs at least 2 columns, so use degree 2 or more':'');
 }
-const segSet=(id,v)=>$(id).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===String(v))));
+function heads(o){
+  const {lg,d,tw,k,teC,teO,name}=o,pn=PN[S.pen],dm=isData();let h,sub;
+  if(TAB==='fit'){
+    if(S.pen==='none'){h=lg&&Math.max(...CUR.b.map(Math.abs))>40?'With no penalty, the coefficients run off toward infinity':!dm&&!lg&&d>=8?'With no penalty, the curve chases the noise':`No penalty: plain ${lg?'maximum likelihood':'least squares'}`}
+    else if(k===0)h='λ is so large that every term is gone';
+    else{const base=S.pen==='ridge'?`Ridge shrinks all ${d} ${tw}s`:`${pn} keeps ${k} of ${d} ${tw}s`,ch=teC/teO-1;
+      h=!isFinite(ch)?base:ch<-0.05?`${base} and cuts test ${name} by ${Math.round(-ch*100)}%`:ch>0.05?`${base}, but test ${name} is ${Math.round(ch*100)}% worse`:`${base}; test ${name} barely moves`}
+    sub=!dm?'Filled dots train the model; hollow dots are held out to test it. Click the chart to add a training point.'
+      :lg?`Each dot is one row, placed by its predicted chance of being ${meta().pos}. The shaded halves are the correct side of 0.5.`:`Each dot is one row: actual ${meta().resp} against predicted. On the dashed line the prediction is perfect.`;
+  }else if(TAB==='path'){
+    h=S.pen==='none'?'No penalty, so there is no path to trace':S.pen==='ridge'?'Ridge pulls every coefficient toward zero together':k<d?`${k} of ${d} ${tw}s survive at this λ; the rest sit on zero`:`Raise λ and the ${tw}s drop out one at a time`;
+    sub='One line per coefficient as λ grows to the right, on a stretched scale so big and small both show. Point at a row in the coefficient list to pick out its line.';
+  }else if(TAB==='err'){
+    if(S.pen==='none')h='No penalty, so λ has no effect';
+    else if(!BEST||!yte.length)h=`Training ${name} rises as λ grows`;
+    else{const far=teC>BEST.te*1.05;h=far&&S.lg<BEST.lg?'Your λ is below the sweet spot: some overfitting remains':far&&S.lg>BEST.lg?'Your λ is past the sweet spot: the model underfits':'Your λ sits near the lowest test error'}
+    sub=`${lg?'Log-loss':'Mean squared error'} on the training points (dashed) and the held-out test points (solid). The dot is your λ.`;
+  }else{
+    const b=geoSol(),z=b.map(v=>v===0);
+    h=S.pen==='none'?'With no penalty, the answer is plain least squares':z[0]&&z[1]?'λ is so large that both coefficients are zero':S.pen==='ridge'?'The circle has no corners, so ridge keeps both coefficients':z[0]||z[1]?'The contour meets a corner, so one coefficient is exactly zero':'The contour meets a flat side, so both coefficients survive';
+    sub='A two-coefficient toy problem: the shaded region is every point with the same penalty, the rings are the loss.';
+  }
+  $('head').textContent=h;$('sub').textContent=sub;
+}
+function setTab(t){TAB=t;$('tabs').querySelectorAll('[role=tab]').forEach(b=>{const on=b.dataset.t===t;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1});
+  ['fit','path','err','geo'].forEach(k=>$('p'+k[0].toUpperCase()+k.slice(1)).hidden=k!==t);
+  if(CUR)paint()}
+const segSet=(id,v)=>$(id).querySelectorAll('button[data-v]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===String(v))));
 let shapeFor='',srcFor='';
 function sync(){
   const lin=!isLog();
-  if(shapeFor!==S.model){shapeFor=S.model;$('shape').innerHTML=SHAPES[S.model].map((o,i)=>`<button type="button" data-v="${i}">${o.n}</button>`).join('')}
-  if(srcFor!==S.model){srcFor=S.model;$('src').innerHTML='<option value="-1">Simulated curve (polynomial)</option><optgroup label="Real data">'+DATA[S.model].map((d,i)=>`<option value="${i}">${d.name}</option>`).join('')+'</optgroup>'}
-  const dm=isData();$('src').value=String(S.src);$('simCtl').hidden=dm;$('undo').hidden=dm;$('newS').textContent=dm?'New split':'New sample';$('sFit').classList.toggle('data',dm);
-  $('why').textContent=dm?meta().why:'Points drawn from a known curve plus noise, fitted with powers of x.';
-  $('legend').innerHTML=!dm?LEG_SIM:lin?'<span><b></b>Training</span><span><b class="o"></b>Test (held out)</span><span><i class="d" style="border-color:var(--blue)"></i>Perfect prediction</span>'
-    :'<span><b></b>Training</span><span><b class="o"></b>Test (held out)</span><span><i class="d" style="border-color:var(--ink)"></i>0.5 cut-off</span><span><b style="border-radius:2px;background:color-mix(in srgb,var(--blue) 22%,transparent)"></b>Correct side</span>';
-  $('fitNote').textContent=!dm?NOTE_SIM:`${D.x.length} rows, ${NF} predictors; 30% held out for testing (New split reshuffles which). ${D.x.length<60?'With this few rows the test error swings a lot from split to split. ':''}Source: ${meta().src}.`;
+  if(shapeFor!==S.model){shapeFor=S.model;$('shape').innerHTML=SHAPES[S.model].map((o,i)=>`<button type="button" data-v="${i}"><svg width="40" height="16" viewBox="0 0 40 16" aria-hidden="true"><path d="${o.ic}" fill="none" stroke="currentColor" stroke-width="2"/></svg>${o.n}</button>`).join('')}
+  if(srcFor!==S.model){srcFor=S.model;$('src').innerHTML='<option value="-1">Simulated from the curve above</option><optgroup label="Real data">'+DATA[S.model].map((d,i)=>`<option value="${i}">${d.name}</option>`).join('')+'</optgroup>'}
+  const dm=isData();document.documentElement.dataset.pen=S.pen;$('src').value=String(S.src);$('shape').hidden=dm;$('simObs').hidden=dm;$('simDeg').hidden=dm;$('undo').hidden=dm;$('addHint').hidden=dm;$('newS').textContent=dm?'New split':'New sample';$('sFit').classList.toggle('data',dm);
+  $('why').textContent=dm?meta().why:'';
+  const fitN=S.pen==='none'?(lin?'Least-squares fit':'Maximum-likelihood fit'):PN[S.pen]+' fit';
+  $('legend').innerHTML=!dm?`<span><i></i>${fitN}</span>${S.pen!=='none'?'<span><i class="g"></i>Same model, no penalty</span>':''}<span><i class="d"></i>${lin?'True curve':'True chance'}</span><span><b></b>Training point</span><span><b class="o"></b>Test point</span>`
+    :lin?'<span><b></b>Training</span><span><b class="o"></b>Test (held out)</span><span><i class="d"></i>Perfect prediction</span>'
+    :'<span><b></b>Training</span><span><b class="o"></b>Test (held out)</span><span><i class="d"></i>0.5 cut-off</span><span><b class="z"></b>Correct side</span>';
+  $('fitNote').textContent=!dm?'30% of points are held out for testing. Points that land outside the frame show as arrows on the edge.':`${D.x.length} rows, ${NF} predictors; 30% held out for testing (New split reshuffles which). ${D.x.length<60?'With this few rows the test error swings a lot from split to split. ':''}Source: ${meta().src}.`;
   segSet('model',S.model);segSet('pen',S.pen);segSet('shape',S.shape);
   $('lam').value=S.lg;$('lam').disabled=S.pen==='none';$('lamBox').classList.toggle('off',S.pen==='none');
   $('lamv').textContent=S.pen==='none'?'λ = 0':'λ = '+fmtL(10**S.lg);
@@ -506,14 +592,12 @@ function sync(){
   $('noiseL').textContent=lin?'Noise σ':'Class overlap';$('noise').value=S.noise;$('nzv').textContent=S.noise.toFixed(2);
   $('npts').value=S.n;$('npv').textContent=S.n;
   $('undo').disabled=!ADD.length;$('best').disabled=!BEST||!yte.length;
-  const pn={none:'no penalty',ridge:'ridge',lasso:'lasso',enet:'elastic net'}[S.pen];
-  $('figT').textContent=dm?`${meta().s}: ${lin?'predicted vs actual '+meta().resp:'predicted chance of being '+meta().pos}, ${pn}`:`${lin?'Linear':'Logistic'} fit, degree ${S.deg}, ${pn}`;
 }
-function paint(){sync();drawFit();drawPath();drawErr();drawGeo();bars();words()}
+function paint(){sync();({fit:drawFit,path:drawPath,err:drawErr,geo:drawGeo})[TAB]();bars();words()}
 let raf=0,full=false;
 function go(f){full=full||f;if(raf)return;raf=requestAnimationFrame(()=>{raf=0;if(full){recompute();full=false}refit();paint()})}
 const pick=(e)=>e.target.closest('button[data-v]');
-$('steps').insertAdjacentHTML('beforeend',STEPS.map((s,i)=>`<button type="button" class="btn" data-i="${i}">${s.t}</button>`).join(''));
+$('steps').insertAdjacentHTML('beforeend',STEPS.map((s,i)=>`<button type="button" class="btn" data-i="${i}">${i+1} · ${s.t}</button>`).join(''));
 const cache={};let tok=0;
 async function loadSrc(){
   const my=++tok;
@@ -530,7 +614,7 @@ $('steps').addEventListener('click',e=>{const b=e.target.closest('button[data-i]
 $('src').addEventListener('change',e=>{S.src=+e.target.value;loadSrc()});
 $('coef').addEventListener('pointerover',e=>{const r=e.target.closest('[data-j]');if(!r)return;const j=+r.dataset.j;if(j===HI)return;HI=j;drawPath();bars()});
 $('coef').addEventListener('pointerleave',()=>{if(HI<0)return;HI=-1;drawPath();bars()});
-$('model').addEventListener('click',e=>{const b=pick(e);if(!b||b.dataset.v===S.model)return;S.model=b.dataset.v;S.shape=0;S.noise=0.3;S.src=-1;loadSrc()});
+$('model').addEventListener('click',e=>{const b=pick(e);if(!b||b.dataset.v===S.model)return;S.model=b.dataset.v;S.shape=S.model==='lin'?1:0;S.noise=0.3;S.src=-1;loadSrc()});
 $('pen').addEventListener('click',e=>{const b=pick(e);if(!b)return;S.pen=b.dataset.v;go(true)});
 $('shape').addEventListener('click',e=>{const b=pick(e);if(!b)return;S.shape=+b.dataset.v;gen();go(true)});
 $('lam').addEventListener('input',e=>{S.lg=+e.target.value;go(false)});
@@ -547,8 +631,18 @@ $('sFit').addEventListener('click',e=>{if(!FS)return;const r=e.currentTarget.get
   const x=Math.max(-1,Math.min(1,-1.05+(px-m.l)/(W-m.l-m.r)*2.1));let y=y1-(py-m.t)/(H-m.t-m.b)*(y1-y0);if(isLog())y=y>0.5?1:0;
   D.x.push(x);D.y.push(y);D.te.push(false);ADD.push(D.x.length-1);go(true)});
 $('copy').addEventListener('click',async e=>{const btn=e.currentTarget;try{await navigator.clipboard.writeText($('rcode').textContent);btn.textContent='Copied'}catch(_){const sel=getSelection(),rg=document.createRange();rg.selectNodeContents($('rcode'));sel.removeAllRanges();sel.addRange(rg);btn.textContent='Selected, press Ctrl+C'}setTimeout(()=>btn.textContent='Copy',1800)});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[role=tab]');if(b)setTab(b.dataset.t)});
+$('tabs').addEventListener('keydown',e=>{const k=['ArrowLeft','ArrowRight','Home','End'].indexOf(e.key);if(k<0)return;e.preventDefault();
+  const tabs=[...$('tabs').querySelectorAll('[role=tab]')],i=tabs.findIndex(b=>b.dataset.t===TAB),n=tabs.length,j=k===0?(i+n-1)%n:k===1?(i+1)%n:k===2?0:n-1;setTab(tabs[j].dataset.t);tabs[j].focus()});
+const MOON='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
+  SUN='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
+function themeBtn(){const d=isDark();$('theme').innerHTML=d?SUN:MOON;$('theme').setAttribute('aria-label',d?'Switch to light mode':'Switch to dark mode')}
+try{const t=localStorage.getItem('rl-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(_){}
+$('theme').addEventListener('click',()=>{const t=isDark()?'light':'dark';document.documentElement.dataset.theme=t;try{localStorage.setItem('rl-theme',t)}catch(_){}themeBtn()});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',themeBtn);themeBtn();
 setRange();gen();recompute();refit();paint();
-const roFigs=new ResizeObserver(()=>{drawFit();drawPath();drawErr();drawGeo()});
+const roFigs=new ResizeObserver(()=>{if(CUR)({fit:drawFit,path:drawPath,err:drawErr,geo:drawGeo})[TAB]()});
 ['fit','fPath','fErr','fGeo'].forEach(id=>roFigs.observe($(id)));
 }
 </script>
