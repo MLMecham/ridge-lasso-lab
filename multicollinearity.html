@@ -37,10 +37,10 @@ header p{margin:10px 0 0;color:var(--sub);font-size:17px;max-width:68ch}
 .steps{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:18px}
 .steps>span{font-weight:700;font-size:15px;margin-right:6px}
 #hint{margin:10px 0 0;color:var(--mute);font-size:15px;min-height:1.55em;max-width:90ch}
-.main{display:grid;gap:28px;padding-top:24px;grid-template-columns:minmax(0,1fr);grid-template-areas:"fig" "ctl" "tab"}
-.figc{grid-area:fig}.tabc{grid-area:tab}
+.main{display:grid;gap:28px;padding-top:24px;grid-template-columns:minmax(0,1fr);grid-template-areas:"fig" "ctl" "rest"}
+.figc{grid-area:fig}.rest{grid-area:rest}
 aside{grid-area:ctl;border-top:2px solid var(--ink);padding-top:20px}
-@media(min-width:1000px){.main{grid-template-columns:minmax(0,1fr) 340px;grid-template-areas:"fig ctl" "tab ctl";column-gap:32px;align-items:start}aside{border-top:0;padding-top:0;border-left:1px solid var(--rule);padding-left:28px}}
+@media(min-width:1000px){.main{grid-template-columns:minmax(0,1fr) 340px;grid-template-areas:"fig ctl" "rest ctl";column-gap:32px;align-items:start}aside{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow-y:auto;border-top:0;padding:0 4px 0 28px;border-left:1px solid var(--rule)}}
 #head{font-size:clamp(22px,2.4vw,28px)}
 .sub{margin:6px 0 0;font-size:15px;color:var(--sub);max-width:75ch}
 .fig{position:relative;height:400px;margin-top:12px}
@@ -50,7 +50,7 @@ aside{grid-area:ctl;border-top:2px solid var(--ink);padding-top:20px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr));gap:12px;margin-top:14px;padding-top:14px;border-top:1px solid var(--rule)}
 .stat b{display:block;font-size:clamp(22px,2.4vw,30px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
 .stat span{font-size:13px;color:var(--mute)}
-.grp{display:flex;flex-direction:column;gap:12px;padding:20px 0;border-top:1px solid var(--rule)}
+.grp{display:flex;flex-direction:column;gap:10px;padding:16px 0;border-top:1px solid var(--rule)}
 .grp:first-child{border-top:0;padding-top:0}
 .grp h3{font-size:17px}
 .lab{display:flex;justify-content:space-between;gap:8px;font-weight:700;font-size:15px}
@@ -64,6 +64,7 @@ aside{grid-area:ctl;border-top:2px solid var(--ink);padding-top:20px}
 .shape button[aria-pressed=true]:focus-visible{outline-color:var(--onink)}
 .shape button:hover{background:var(--band)}
 .shape button[aria-pressed=true]{background:var(--ink);color:var(--onink);font-weight:700}
+.shape button[aria-pressed=true]+button[aria-pressed=true]{border-left-color:var(--onink)}
 .lamrow{display:flex;flex-wrap:wrap;gap:0 12px;align-items:baseline;justify-content:space-between}
 .lam{font-size:clamp(28px,3.2vw,36px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
 .ticks{position:relative;display:block;height:1.5em;font-size:13px;color:var(--mute);margin-top:-4px}
@@ -90,13 +91,12 @@ tbody tr:last-child>*{border-bottom:2px solid var(--ink)}
 #story{margin:14px 0 0;max-width:75ch}
 .valley{margin-top:44px;background:var(--band);padding:28px max(3vw,16px)}
 .vgrid{display:grid;gap:24px}
-@media(min-width:900px){.vgrid{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);align-items:start}}
 .valley p{max-width:62ch}
 .valley .shape{max-width:420px;background:var(--bg)}
-#fV{height:420px;margin-top:0}
+#fV{height:460px;margin-top:0}
 .alg{margin-top:44px;padding-top:24px;border-top:2px solid var(--ink)}
 .alg .cols{display:grid;gap:8px 40px}
-@media(min-width:900px){.alg .cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1200px){.alg .cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .alg p{max-width:68ch;margin:12px 0 0}
 .alg h3{font-size:18px;margin-top:22px}
 .mx{font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -147,19 +147,16 @@ svg text.k{fill:var(--ink);font-weight:600}
 
   <aside>
     <div class="grp">
-      <h3>The rule</h3>
       <div class="shape" id="rule" role="group" aria-label="True coefficients"></div>
       <p class="why" id="ruleTxt"></p>
     </div>
     <div class="grp">
-      <h3>The observations</h3>
       <div><div class="lab"><label for="rho">Correlation of x₁ and x₂</label><output id="rhov"></output></div><input type="range" id="rho" min="0" max="1" step="0.005"></div>
       <div><div class="lab"><label for="noise">Noise σ</label><output id="nzv"></output></div><input type="range" id="noise" min="0.2" max="3" step="0.1"></div>
       <div><div class="lab"><label for="npts">Points</label><output id="npv"></output></div><input type="range" id="npts" min="10" max="200" step="5"></div>
       <div class="row"><button type="button" class="btn" id="newS">New sample</button><button type="button" class="btn" id="clr">Remove my points</button></div>
     </div>
     <div class="grp">
-      <h3>Our guess</h3>
       <div class="lab" id="incL">In the model</div>
       <div class="shape two" id="inc" role="group" aria-labelledby="incL"><button type="button" data-j="0">x₁</button><button type="button" data-j="1">x₂</button></div>
       <div>
@@ -172,13 +169,13 @@ svg text.k{fill:var(--ink);font-weight:600}
     </div>
   </aside>
 
+  <div class="rest">
   <div class="tabc">
     <h2>Coefficients on this sample</h2>
-    <p class="note">The small grey number under each value is the previous sample, drawn from the same rule with the same settings.</p>
+    <p class="note">The small “was” number under each value is the same coefficient on the previous sample, drawn from the same rule with the same settings. Press New sample to draw again.</p>
     <div class="scroll"><table class="ct"><thead><tr><th>Method</th><th>β₁</th><th>β₂</th><th>β₁ + β₂</th></tr></thead><tbody id="ctb"></tbody></table></div>
     <p id="story"></p>
   </div>
-</div>
 
 <section class="valley">
   <div class="vgrid">
@@ -214,6 +211,8 @@ svg text.k{fill:var(--ink);font-weight:600}
   </details>
   <p class="note" style="margin-top:18px">Logistic regression has the same problem: each Newton step solves with XᵀWX, the same matrix with weights, so near-copies make it nearly singular too, and the same penalties fix it.</p>
 </section>
+  </div>
+</div>
 
 <footer>Simulated data: x₁ and x₂ are drawn from a standard normal with the correlation you set, and y follows the rule plus normal noise. Penalties use glmnet's scaling on standardized predictors, reported back on the original scale. <a href="index.html">Back to the Ridge &amp; lasso lab</a>.</footer>
 </div>
@@ -325,7 +324,7 @@ function table(){
     if(j<2&&!S.inc[j])return'<td class="z"><b>left out</b></td>';
     if(!b)return'<td class="z"><b>no single answer</b></td>';
     const v=j<2?b[j]:b[0]+b[1],pv=p?(j<2?p[j]:p[0]+p[1]):null;
-    return`<td><b>${j<2&&v===0?'0, dropped':f2(v)}</b>${pv==null?'<small>no single answer</small>':`<small>${f2(pv)}</small>`}</td>`};
+    return`<td><b>${j<2&&v===0?'0, dropped':f2(v)}</b>${pv==null?'<small>was: no single answer</small>':`<small>was ${f2(pv)}</small>`}</td>`};
   $('ctb').innerHTML=`<tr class="truth"><th><i class="d"></i>True rule</th>${[t[0],t[1],t[0]+t[1]].map(v=>`<td><b>${f2(v)}</b></td>`).join('')}</tr>`
     +M.map(({k,n})=>`<tr><th><i style="background:var(--${k})"></i>${n}</th>${[0,1,2].map(j=>cell(CUR[k],PRV[k],j)).join('')}</tr>`).join('');
   const o=CUR.none,p=PRV.none,kept=b=>b[0]!==0&&b[1]!==0?'both':b[0]!==0?'x₁':b[1]!==0?'x₂':'neither';
