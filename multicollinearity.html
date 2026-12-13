@@ -209,7 +209,7 @@ svg text.k{fill:var(--ink);font-weight:600}
     <div class="scroll"><table class="at"><thead><tr><th></th><th>Least squares: XᵀX/n</th><th class="ridge" id="aRh">Ridge</th></tr></thead><tbody id="atb"></tbody></table></div>
     <p class="note">In R: <code>car::vif(lm(y ~ x1 + x2))</code> gives the VIF and <code>kappa(cor(cbind(x1, x2)), exact = TRUE)</code> the condition number.</p>
   </details>
-  <p class="note" style="margin-top:18px">Logistic regression has the same problem: each Newton step solves with XᵀWX, the same matrix with weights, so near-copies make it nearly singular too, and the same penalties fix it.</p>
+  <p class="note" style="margin-top:18px">Logistic regression has the same problem: each Newton step solves with XᵀWX, the same matrix with weights, so near-copies make it nearly singular too, and the same penalties fix it. Logistic regression also has a problem of its own: <a href="separation.html">separation</a>.</p>
 </section>
   </div>
 </div>
@@ -223,7 +223,7 @@ const $=id=>document.getElementById(id);
 const mean=a=>a.reduce((s,v)=>s+v,0)/a.length;
 const soft=(g,l)=>Math.sign(g)*Math.max(Math.abs(g)-l,0);
 const f2=v=>(v<-0.005?'−':'')+Math.abs(v).toFixed(2);
-const fm=v=>!isFinite(v)?'∞':Math.abs(v)>=1e4?v.toExponential(1).replace('-','−'):(v<0?'−':'')+String(+Math.abs(v).toPrecision(3));
+const fm=v=>!isFinite(v)?'∞':Math.abs(v)>=1e4?(v<0?'−':'')+Math.round(Math.abs(v)).toLocaleString('en-US'):(v<0?'−':'')+String(+Math.abs(v).toPrecision(3));
 const XN=['x₁','x₂'];
 const RULES=[{n:'Both count',b:[1,1]},{n:'Only x₁ counts',b:[2,0]},{n:'Unequal',b:[1.5,0.5]}];
 const M=[{k:'none',n:'Least squares'},{k:'ridge',n:'Ridge'},{k:'lasso',n:'Lasso'},{k:'enet',n:'Elastic net'}];
@@ -357,7 +357,7 @@ function sync(){
   segSet('rule','data-v',b=>+b.dataset.v===S.rule);segSet('view','data-v',b=>b.dataset.v===S.view);segSet('inc','data-j',b=>S.inc[+b.dataset.j]);
   const t=RULES[S.rule].b;$('ruleTxt').textContent=`y = ${t[0]}·x₁ + ${t[1]}·x₂ + noise`;
   $('rho').value=S.rho;$('rhov').textContent=S.rho.toFixed(3);$('noise').value=S.noise;$('nzv').textContent=S.noise.toFixed(1);$('npts').value=S.n;$('npv').textContent=S.n;
-  $('lam').value=S.lg;$('lamv').textContent='λ = '+fm(LAM());$('alpha').value=S.a;$('alv').textContent=S.a.toFixed(2);$('clr').disabled=!UP.length;
+  $('lam').value=S.lg;$('lamv').textContent='λ = '+String(+LAM().toPrecision(2));$('alpha').value=S.a;$('alv').textContent=S.a.toFixed(2);$('clr').disabled=!UP.length;
 }
 function paint(){sync();drawX();stats();table();drawV();algebra()}
 let raf=0;function go(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;compute();paint()})}
