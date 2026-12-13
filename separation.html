@@ -44,12 +44,14 @@ aside{grid-area:ctl;border-top:2px solid var(--ink);padding-top:20px}
 .fig{position:relative;height:400px;margin-top:12px}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 #sS{cursor:crosshair}
-.legend{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 20px;font-size:14px;color:var(--sub);margin-top:8px}
-.legend span{display:flex;align-items:center;gap:7px}
-.legend i{display:inline-block;width:22px;border-top:3px solid var(--c)}
-.legend i.d{border-top:2px dashed var(--ink)}
-.legend b{display:inline-block;width:10px;height:10px;border-radius:50%;background:color-mix(in srgb,var(--ink) 45%,transparent)}
-.legend b.y{background:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:12px}
+.chips>span{font-weight:700;font-size:15px;margin-right:4px}
+.chips button{--c:var(--ink);display:flex;align-items:center;gap:7px;min-height:44px;padding:0 9px;font-size:14px;font-weight:600;border:1.5px solid var(--rule);border-radius:3px;background:transparent;color:var(--mute);cursor:pointer}
+.chips button i{display:inline-block;width:16px;border-top:3px solid var(--c);opacity:.3}
+.chips button i.d{border-top:2px dashed var(--ink)}
+.chips button:hover{background:var(--band)}
+.chips button[aria-pressed=true]{border-color:var(--ink);color:var(--ink)}
+.chips button[aria-pressed=true] i{opacity:1}
 .note{font-size:13px;color:var(--mute);margin:8px 0 0}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr));gap:12px;margin-top:14px;padding-top:14px;border-top:1px solid var(--rule)}
 .stat b{display:block;font-size:clamp(22px,2.4vw,30px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -136,8 +138,8 @@ svg text.k{fill:var(--ink);font-weight:600}
   <div class="figc">
     <h2 id="head" aria-live="polite"></h2>
     <p class="sub">Each dot is one observation, a 1 along the top or a 0 along the bottom. Each curve is a method's estimated chance of a 1. Click above the middle to add a 1 of your own, below it to add a 0.</p>
+    <div class="chips" id="chips" role="group" aria-label="Curves to show"><span>Show</span></div>
     <div class="fig" id="fS"><svg id="sS" aria-label="Observations and fitted S-curves"></svg></div>
-    <div class="legend" id="legend"></div>
     <div class="stats" id="stats"></div>
   </div>
 
@@ -224,7 +226,7 @@ const fm=v=>!isFinite(v)?'∞':Math.abs(v)>=1e4?neg(Math.round(v).toLocaleString
 const XR=2.5;
 const RULES=[{n:'Gentle',b:1},{n:'Steep',b:3},{n:'Very steep',b:8}];
 const M=[{k:'none',n:'Maximum likelihood'},{k:'firth',n:'Firth'},{k:'ridge',n:'Ridge'},{k:'lasso',n:'Lasso'},{k:'enet',n:'Elastic net'}];
-const S={rule:1,n:20,seed:15,lg:-1.5,a:0.5,view:'none'};
+const S={rule:1,n:20,seed:15,lg:-1.5,a:0.5,view:'none',show:{tru:true,none:true,firth:true,ridge:true,lasso:false,enet:false}};
 let UP=[],DAT=null,CUR=null,PRV=null,FS=null;
 let rs=1;const rnd=()=>(rs=rs*16807%2147483647)/2147483647;
 const LAM=()=>10**S.lg;
@@ -318,8 +320,8 @@ function drawS(){
   const curve=f=>{const p=[];for(let i=0;i<=240;i++){const x=x0+(x1-x0)*i/240;p.push([X(x),Y(f(x))])}return pathD(p)};
   let h=[0,0.5,1].map(v=>`<text x="${m.l-8}" y="${Y(v)+4}" text-anchor="end">${v}</text>`).join('');
   h+=`<path class="ax" d="M${m.l},${m.t} V${H-m.b} H${W-m.r}"/>`+[-2,-1,0,1,2].map(v=>`<text x="${X(v)}" y="${H-8}" text-anchor="middle">${v<0?'−'+(-v):v}</text>`).join('');
-  const bt=RULES[S.rule].b;h+=`<path class="tru" d="${curve(x=>sig(bt*x))}"/>`;
-  ['none','enet','lasso','ridge','firth'].forEach(k=>{const b=CUR[k];h+=`<path class="fl ${k}" style="stroke:var(--${k})" d="${curve(x=>sig(b[0]+b[1]*x))}"/>`});
+  const bt=RULES[S.rule].b;if(S.show.tru)h+=`<path class="tru" d="${curve(x=>sig(bt*x))}"/>`;
+  ['none','enet','lasso','ridge','firth'].filter(k=>S.show[k]).forEach(k=>{const b=CUR[k];h+=`<path class="fl ${k}" style="stroke:var(--${k})" d="${curve(x=>sig(b[0]+b[1]*x))}"/>`});
   const k0=DAT.x.length-DAT.mine;
   h+=DAT.x.map((x,i)=>{if(i>=k0)return'';const j=((i*37)%11-5)*0.006;return`<circle class="ptr" cx="${X(x).toFixed(1)}" cy="${Y(DAT.y[i]+(DAT.y[i]?-j:j)).toFixed(1)}" r="4.5"/>`}).join('');
   h+=UP.map(p=>`<circle class="add" cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="7"/>`).join('');
@@ -366,7 +368,6 @@ function table(){
   if(CUR.si.sep)t=`The classes split perfectly, so maximum likelihood kept steepening for ${ml.it} steps${ml.flag?' (R would warn: fitted probabilities numerically 0 or 1 occurred)':''} and stopped at a slope of ${fb(CUR.none[1])}. Its standard error grew even faster, so the p-value is ${fp(ml.p)}: the strongest possible pattern reads as no evidence at all. Firth gives a slope of ${fb(CUR.firth[1])} with p ${fi.p<0.001?'< 0.001':'= '+fp(fi.p)}.`;
   else t=`${CUR.si.over===1?'One point sits':`${CUR.si.over} points sit`} on the wrong side of the best cut, so maximum likelihood finds a finite answer in ${ml.it} steps: a slope of ${fb(CUR.none[1])} with p ${ml.p<0.001?'< 0.001':'= '+fp(ml.p)}. Firth gives ${fb(CUR.firth[1])}; without separation it only nudges the slope toward zero.`;
   $('story').textContent=t;
-  $('legend').innerHTML='<span><i class="d"></i>True chance</span>'+M.map(({k,n})=>`<span><i style="--c:var(--${k})"></i>${n}</span>`).join('')+'<span><b></b>Observation</span>'+(UP.length?'<span><b class="y"></b>Your point</span>':'');
 }
 function stats(){
   const si=CUR.si,ml=CUR.ml,n=DAT.x.length;
@@ -380,24 +381,26 @@ function algebra(){
 }
 const segSet=(id,on)=>$(id).querySelectorAll('button[data-v]').forEach(b=>b.setAttribute('aria-pressed',String(on(b))));
 function sync(){
-  segSet('rule',b=>+b.dataset.v===S.rule);segSet('view',b=>b.dataset.v===S.view);
+  segSet('rule',b=>+b.dataset.v===S.rule);$('chips').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(S.show[b.dataset.k])));segSet('view',b=>b.dataset.v===S.view);
   $('ruleTxt').textContent=`chance of a 1 = 1 / (1 + e⁻${'⁰¹²³⁴⁵⁶⁷⁸⁹'[RULES[S.rule].b]}ˣ)`;
   $('npts').value=S.n;$('npv').textContent=S.n;$('lam').value=S.lg;$('lamv').textContent='λ = '+fl(LAM());$('alpha').value=S.a;$('alv').textContent=S.a.toFixed(2);$('clr').disabled=!UP.length;
 }
 function paint(){sync();drawS();stats();table();drawL();algebra()}
 let raf=0;function go(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;compute();paint()})}
 
+$('chips').insertAdjacentHTML('beforeend','<button type="button" data-k="tru"><i class="d"></i>True chance</button>'+M.map(({k,n})=>`<button type="button" data-k="${k}"><i style="--c:var(--${k})"></i>${n}</button>`).join(''));
+$('chips').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;S.show[b.dataset.k]=!S.show[b.dataset.k];sync();drawS()});
 $('rule').innerHTML=RULES.map((r,i)=>`<button type="button" data-v="${i}">${r.n}</button>`).join('');
 $('lamTicks').innerHTML=[-3,-2,-1,0,1].map(e=>`<span style="left:calc(13px + (100% - 26px) * ${(e+3)/4})">${fm(10**e)}</span>`).join('');
 const BASE={rule:1,n:20,seed:15,lg:-1.5};
 const STEPS=[
-  {t:'Separate by chance',s:{view:'none'},up:[],h:'Twenty points from a steep rule, and by chance every 0 lies left of every 1. The grey maximum-likelihood curve turns into a near-vertical step.'},
-  {t:'Read the p-values',s:{view:'none'},up:[],h:'In the table, maximum likelihood has a huge slope yet a p-value near 1, because its standard error grew even faster. Firth calls the same pattern clearly significant. This is the Hauck–Donner effect.'},
-  {t:'One point on the wrong side',s:{view:'none'},up:[{x:1.2,y:0}],h:'One 0 among the 1s breaks the perfect split. Maximum likelihood now has a finite answer and an honest p-value, and its likelihood curve below has a top.'},
-  {t:'Firth tops the hill',s:{view:'firth'},up:[],h:'Back to the separated sample. The likelihood alone keeps rising; Firth adds a term that sinks as the fitted chances reach 0 and 1, so the sum has a peak.'},
-  {t:'Ridge needs a λ',s:{view:'ridge'},up:[],h:'The ridge penalty also makes a peak, but where it lands depends on λ. Drag λ and watch the peak and the blue curve move; Firth has nothing to tune.'}];
+  {t:'Separate by chance',s:{view:'none'},need:['none'],up:[],h:'Twenty points from a steep rule, and by chance every 0 lies left of every 1. The grey maximum-likelihood curve turns into a near-vertical step.'},
+  {t:'Read the p-values',s:{view:'none'},need:['none','firth'],up:[],h:'In the table, maximum likelihood has a huge slope yet a p-value near 1, because its standard error grew even faster. Firth calls the same pattern clearly significant. This is the Hauck–Donner effect.'},
+  {t:'One point on the wrong side',s:{view:'none'},need:['none'],up:[{x:1.2,y:0}],h:'One 0 among the 1s breaks the perfect split. Maximum likelihood now has a finite answer and an honest p-value, and its likelihood curve below has a top.'},
+  {t:'Firth tops the hill',s:{view:'firth'},need:['firth'],up:[],h:'Back to the separated sample. The likelihood alone keeps rising; Firth adds a term that sinks as the fitted chances reach 0 and 1, so the sum has a peak.'},
+  {t:'Ridge needs a λ',s:{view:'ridge'},need:['ridge'],up:[],h:'The ridge penalty also makes a peak, but where it lands depends on λ. Drag λ and watch the peak and the blue curve move; Firth has nothing to tune.'}];
 $('steps').insertAdjacentHTML('beforeend',STEPS.map((s,i)=>`<button type="button" class="btn" data-i="${i}">${i+1} · ${s.t}</button>`).join(''));
-$('steps').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b)return;const st=STEPS[+b.dataset.i];Object.assign(S,BASE,st.s);UP=st.up.map(p=>({...p}));$('hint').textContent=st.h;go()});
+$('steps').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b)return;const st=STEPS[+b.dataset.i];Object.assign(S,BASE,st.s);st.need.forEach(k=>S.show[k]=true);UP=st.up.map(p=>({...p}));$('hint').textContent=st.h;go()});
 $('rule').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b){S.rule=+b.dataset.v;go()}});
 $('view').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b){S.view=b.dataset.v;sync();drawL()}});
 $('npts').addEventListener('input',e=>{S.n=+e.target.value;go()});
