@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ridge &amp; Lasso Lab</title>
+<meta name="claude:search" content="An interactive lab for ridge, lasso and elastic-net regularization in linear and logistic regression. Fit a polynomial to simulated points or a classic real dataset, move the penalty strength, and watch the fit, coefficient paths, test error and coefficients respond. Flat grey FiveThirtyEight-style charts with a companion page on multicollinearity.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script>try{const t=localStorage.getItem('rl-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(_){}</script>
@@ -26,6 +27,7 @@
 [hidden]{display:none!important}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,Arial,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit;text-underline-offset:3px}
 h1,h2{letter-spacing:-.015em;line-height:1.15;margin:0;font-weight:800}
 .wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
 button{font:inherit;color:inherit}
@@ -253,6 +255,7 @@ svg text.p{fill:var(--penT);font-weight:700}
       <tr><th>Reach for it when</th><td>Many small effects, or multicollinearity</td><td>You expect few real predictors and want a simpler model</td><td>Many correlated predictors and you still want selection</td></tr>
     </tbody></table></div>
   <p class="note" style="margin-top:12px">Both need standardized predictors, and the intercept is never penalized. This lab picks "best λ" with the held-out test points so you can see the trade-off; in real work choose λ by cross-validation (cv.glmnet) and keep the test set untouched until the end.</p>
+  <p class="note" style="margin-top:8px">One problem at a time: <a href="multicollinearity.html">multicollinearity</a>, two nearly identical predictors and what each penalty does with them.</p>
 </div>
 </div>
 
