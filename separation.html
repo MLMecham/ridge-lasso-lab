@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Separation in logistic regression</title>
+<meta name="claude:search" content="An interactive explainer on complete separation in logistic regression: when the 0s and 1s split perfectly, maximum likelihood has no finite answer. Fitted S-curves for maximum likelihood, Firth, ridge, lasso and elastic net, a table of slopes, standard errors and p-values showing the Hauck-Donner effect, a log-likelihood curve with no peak, and the XᵀWX linear algebra. Flat grey FiveThirtyEight-style charts; a companion to a ridge and lasso lab.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script>try{const t=localStorage.getItem('rl-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(_){}</script>
+<style>
+/* Same look as the Ridge & Lasso Lab: the FiveThirtyEight-style ggplot theme from the MATH 425 analyses.
+   Colour means a penalty and nothing else: ridge blue, lasso salmon, elastic net green, Firth amber, no penalty grey.
+   Data, truth, text and controls are ink. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f0f0f0,#1b1b1b);--ink:light-dark(#3c3c3c,#e6e6e6);--sub:light-dark(#5a5a5a,#bdbdbd);--mute:light-dark(#6b6b6b,#a3a3a3);
+  --rule:light-dark(#c9c9c9,#3a3a3a);--band:light-dark(#e2e2e2,#2a2a2a);--onink:light-dark(#fff,#1b1b1b);
+  --ridge:light-dark(#008fd5,#33a8ec);--lasso:light-dark(#f26b5a,#ff8a78);--enet:light-dark(#77ab43,#8cc45a);
+  --firth:light-dark(#c98a12,#e3a833);--none:light-dark(#8b8b8b,#8a8a8a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,Arial,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{letter-spacing:-.015em;line-height:1.15;margin:0;font-weight:800}
+a{color:inherit;text-underline-offset:3px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+button{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:16px;padding-top:18px;font-size:15px}
+header{padding:14px 0 20px;border-bottom:2px solid var(--ink)}
+header h1{font-size:clamp(32px,4.2vw,46px);letter-spacing:-.02em;line-height:1.05}
+header p{margin:10px 0 0;color:var(--sub);font-size:17px;max-width:68ch}
+.icon{width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:1.5px solid var(--ink);border-radius:3px;background:transparent;cursor:pointer}
+.btn{font-weight:600;font-size:14px;min-height:44px;padding:0 14px;border:1.5px solid var(--ink);border-radius:3px;background:transparent;cursor:pointer}
+.btn:hover{background:var(--band)}
+.btn:disabled{border-color:var(--rule);color:var(--mute);cursor:default;background:transparent}
+.steps{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:18px}
+.steps>span{font-weight:700;font-size:15px;margin-right:6px}
+#hint{margin:10px 0 0;color:var(--mute);font-size:15px;min-height:1.55em;max-width:90ch}
+.main{display:grid;gap:28px;padding-top:24px;grid-template-columns:minmax(0,1fr);grid-template-areas:"fig" "ctl" "rest"}
+.figc{grid-area:fig}.rest{grid-area:rest}
+aside{grid-area:ctl;border-top:2px solid var(--ink);padding-top:20px}
+@media(min-width:1000px){.main{grid-template-columns:minmax(0,1fr) 340px;grid-template-areas:"fig ctl" "rest ctl";column-gap:32px;align-items:start}aside{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow-y:auto;border-top:0;padding:0 4px 0 28px;border-left:1px solid var(--rule)}}
+#head{font-size:clamp(22px,2.4vw,28px)}
+.sub{margin:6px 0 0;font-size:15px;color:var(--sub);max-width:75ch}
+.fig{position:relative;height:400px;margin-top:12px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#sS{cursor:crosshair}
+.chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:12px}
+.chips>span{font-weight:700;font-size:15px;margin-right:4px}
+.chips button{--c:var(--ink);display:flex;align-items:center;gap:7px;min-height:44px;padding:0 9px;font-size:14px;font-weight:600;border:1.5px solid var(--rule);border-radius:3px;background:transparent;color:var(--mute);cursor:pointer}
+.chips button i{display:inline-block;width:16px;border-top:3px solid var(--c);opacity:.3}
+.chips button i.d{border-top:2px dashed var(--ink)}
+.chips button:hover{background:var(--band)}
+.chips button[aria-pressed=true]{border-color:var(--ink);color:var(--ink)}
+.chips button[aria-pressed=true] i{opacity:1}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr));gap:12px;margin-top:14px;padding-top:14px;border-top:1px solid var(--rule)}
+.stat b{display:block;font-size:clamp(22px,2.4vw,30px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat span{font-size:13px;color:var(--mute)}
+.grp{display:flex;flex-direction:column;gap:10px;padding:16px 0;border-top:1px solid var(--rule)}
+.grp:first-child{border-top:0;padding-top:0}
+.lab{display:flex;justify-content:space-between;gap:8px;font-weight:700;font-size:15px}
+.lab output{font-weight:500;color:var(--mute);font-variant-numeric:tabular-nums}
+.why{font-size:14px;color:var(--mute);margin:0}
+.shape{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1.5px solid var(--ink);border-radius:3px;overflow:hidden}
+.shape button{font-size:14px;font-weight:600;min-height:48px;padding:4px 6px;border:0;border-left:1px solid var(--ink);background:transparent;cursor:pointer;line-height:1.2}
+.shape button:first-child{border-left:0}
+.shape button:focus-visible{outline-offset:-5px}
+.shape button[aria-pressed=true]:focus-visible{outline-color:var(--onink)}
+.shape button:hover{background:var(--band)}
+.shape button[aria-pressed=true]{background:var(--ink);color:var(--onink);font-weight:700}
+.lamrow{display:flex;flex-wrap:wrap;gap:0 12px;align-items:baseline;justify-content:space-between}
+.lam{font-size:clamp(28px,3.2vw,36px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ticks{position:relative;display:block;height:1.5em;font-size:13px;color:var(--mute);margin-top:-4px}
+.ticks span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:32px;background:transparent;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:4px;background:var(--rule)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-7px;border-radius:50%;background:var(--ink);border:3px solid var(--bg)}
+input[type=range]::-moz-range-track{height:4px;background:var(--rule)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--ink);border:3px solid var(--bg)}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.tabc h2,.alg h2,.valley h2{font-size:24px}
+table{border-collapse:collapse;width:100%;margin-top:14px;font-size:15px;line-height:1.4;font-variant-numeric:tabular-nums}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--rule)}
+thead th{border-bottom:2px solid var(--ink);font-size:14px;color:var(--mute);font-weight:600}
+tbody tr:last-child>*{border-bottom:2px solid var(--ink)}
+.ct td{text-align:right}.ct thead th:not(:first-child){text-align:right}
+.ct tbody th{font-weight:700;white-space:nowrap}
+.ct tbody th i{display:inline-block;width:18px;height:4px;margin-right:9px;vertical-align:middle}
+.ct tbody th i.d{height:0;border-top:2px dashed var(--ink)}
+.ct td b{display:block;font-size:19px;font-weight:800}
+.ct td small{display:block;font-size:13px;color:var(--mute)}
+.ct td.z b{font-size:15px;font-weight:500;color:var(--mute)}
+.ct tr.truth td b{font-weight:600}
+#story{margin:14px 0 0;max-width:75ch}
+.valley{margin-top:44px;background:var(--band);padding:28px max(3vw,16px)}
+.vgrid{display:grid;gap:24px}
+.valley p{max-width:62ch}
+.valley .shape{max-width:520px;background:var(--bg)}
+#fL{height:380px;margin-top:0}
+.alg{margin-top:44px;padding-top:24px;border-top:2px solid var(--ink)}
+.alg .cols{display:grid;gap:8px 40px}
+@media(min-width:1200px){.alg .cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.alg p{max-width:68ch;margin:12px 0 0}
+.alg h3{font-size:18px;margin-top:22px}
+.mx{font-variant-numeric:tabular-nums;white-space:nowrap}
+details{margin-top:22px;border-top:1px solid var(--rule);padding-top:12px}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.scroll{overflow-x:auto}
+.at thead th:not(:first-child),.at td{text-align:right}.at td:first-child{text-align:left}
+code{overflow-wrap:anywhere}
+footer{color:var(--mute);font-size:14px;padding:28px 0 48px;margin-top:44px;border-top:1px solid var(--rule)}
+svg text{font:13px Inter,Arial,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+.valley svg text{stroke:var(--band)}
+svg text.k{fill:var(--ink);font-weight:600}
+.ax{fill:none;stroke:var(--ink);stroke-width:1.5}
+.zl{stroke:var(--mute);stroke-width:1}
+.tru{fill:none;stroke:var(--ink);stroke-width:1.8;stroke-dasharray:7 5}
+.cur{stroke:var(--ink);stroke-width:1.2;stroke-dasharray:4 4}
+.fl{fill:none;stroke-width:2.6;stroke-linejoin:round}
+.fl.none{stroke-width:3.2}
+.ptr{fill:var(--ink);fill-opacity:.45}
+.add{fill:var(--ink);stroke:var(--bg);stroke-width:2}
+.md{stroke:var(--band);stroke-width:2.5}
+@media(max-width:700px){.fig{height:320px}#fL{height:320px}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:8px 6px}.ct td b{font-size:16px}}
+</style></head><body>
+<div class="wrap">
+<div class="top"><a href="index.html">← Ridge &amp; lasso lab</a><button type="button" class="icon" id="theme" aria-label="Switch to dark mode"></button></div>
+<header>
+  <h1>Separation in logistic regression</h1>
+  <p>Sometimes a single cut splits the data perfectly: every 0 on one side, every 1 on the other. Logistic regression then thinks it has found a rule that never fails, and a steeper S-curve always fits a little better, so the slope runs off toward infinity. R warns that fitted probabilities are numerically 0 or 1 and prints a huge coefficient that it calls not significant.</p>
+</header>
+
+<div class="steps" id="steps"><span>Try these in order:</span></div>
+<p id="hint">Pick a step, or move the controls yourself.</p>
+
+<div class="main">
+  <div class="figc">
+    <h2 id="head" aria-live="polite"></h2>
+    <p class="sub">Each dot is one observation, a 1 along the top or a 0 along the bottom. Each curve is a method's estimated chance of a 1. Click above the middle to add a 1 of your own, below it to add a 0.</p>
+    <div class="chips" id="chips" role="group" aria-label="Curves to show"><span>Show</span></div>
+    <div class="fig" id="fS"><svg id="sS" aria-label="Observations and fitted S-curves"></svg></div>
+    <div class="stats" id="stats"></div>
+  </div>
+
+  <aside>
+    <div class="grp">
+      <div class="shape" id="rule" role="group" aria-label="True steepness"></div>
+      <p class="why" id="ruleTxt"></p>
+    </div>
+    <div class="grp">
+      <div><div class="lab"><label for="npts">Points</label><output id="npv"></output></div><input type="range" id="npts" min="10" max="200" step="5"></div>
+      <div class="row"><button type="button" class="btn" id="newS">New sample</button><button type="button" class="btn" id="clr">Remove my points</button></div>
+      <p class="why">Steep rules and few points separate most often.</p>
+    </div>
+    <div class="grp">
+      <div>
+        <div class="lamrow"><label for="lam" class="lab">Penalty strength</label><span class="lam" id="lamv">λ</span></div>
+        <input type="range" id="lam" min="-3" max="1" step="0.05" aria-label="Penalty strength lambda, log scale">
+        <div class="ticks" id="lamTicks"></div>
+      </div>
+      <div><div class="lab"><label for="alpha">Elastic net mix α (0 = ridge, 1 = lasso)</label><output id="alv"></output></div><input type="range" id="alpha" min="0.05" max="0.95" step="0.05"></div>
+      <p class="why">One λ drives ridge, lasso and elastic net. Firth has nothing to tune.</p>
+    </div>
+  </aside>
+
+  <div class="rest">
+  <div class="tabc">
+    <h2>The slope on this sample</h2>
+    <p class="note">The small “was” number is the same slope on the previous sample, drawn from the same rule. Maximum likelihood's p-value is the Wald test from <code>summary(glm)</code>; Firth's is the penalized likelihood-ratio test from <code>logistf</code>. Intercepts are fitted but not shown.</p>
+    <div class="scroll"><table class="ct"><thead><tr><th>Method</th><th>Slope β</th><th>Std. error</th><th>p-value</th></tr></thead><tbody id="ctb"></tbody></table></div>
+    <p id="story"></p>
+  </div>
+
+<section class="valley">
+  <div class="vgrid">
+    <div>
+      <h2 id="vHead">With a perfect split, the likelihood has no top</h2>
+      <p id="vTxt"></p>
+      <div class="shape" id="view" role="group" aria-label="Curve to show"><button type="button" data-v="none">Likelihood alone</button><button type="button" data-v="firth">+ Firth penalty</button><button type="button" data-v="ridge">+ ridge penalty</button></div>
+      <p class="note">Across: possible slopes. Up: how well each slope fits this sample (the log-likelihood, with the intercept at its best for that slope). Higher is better, and a method's answer is the top of its curve.</p>
+    </div>
+    <div class="fig" id="fL"><svg id="sL" aria-label="Log-likelihood across slopes"></svg></div>
+  </div>
+</section>
+
+<section class="alg">
+  <h2>The linear algebra: the weights vanish</h2>
+  <div class="cols">
+    <div>
+      <p>Logistic regression has no closed form, so R takes Newton steps. Each step solves <span class="mx">(XᵀWX) δ = Xᵀ(y − p)</span>, where W is diagonal with weights <span class="mx">wᵢ = pᵢ(1 − pᵢ)</span>. A weight is largest at p = 0.5 and shrinks to 0 as the fitted chance reaches 0 or 1.</p>
+      <p>With separation, every step makes the curve steeper, every fitted chance moves toward 0 or 1, and every weight heads to 0. XᵀWX heads toward the zero matrix: singular (not invertible), the same failure as on the <a href="multicollinearity.html">multicollinearity page</a> with a different cause. The standard error is the square root of a diagonal entry of <span class="mx">(XᵀWX)⁻¹</span>, so it blows up even faster than the slope. That is why the Wald p-value goes to 1 (the Hauck–Donner effect). A likelihood-ratio test, <code>anova(fit, test = "Chisq")</code>, does not have this problem.</p>
+    </div>
+    <div>
+      <h3>How Firth puts a top on the hill</h3>
+      <p>Firth (1993) maximizes <span class="mx">log L(β) + ½ log det(XᵀWX)</span>. Its determinant goes to 0 exactly when the weights do, so its log falls to −∞ as the curve steepens. The penalty grows faster than the likelihood can improve, and the sum has a finite peak. Firth designed it to cut the small-sample bias of maximum likelihood; Heinze and Schemper (2002) showed it also cures separation.</p>
+      <p>Compared with ridge, Firth has no λ to choose, shrinks less, never drops a predictor, and comes with confidence intervals and p-values from its profile likelihood. Ridge adds <span class="mx">nλ</span> to the diagonal of XᵀWX, so the matrix stays invertible too, but how far it shrinks depends on the λ you pick, and glmnet gives no p-values.</p>
+    </div>
+  </div>
+  <details>
+    <summary>Show maximum likelihood's Newton steps on this sample</summary>
+    <p class="note">The same iterations <code>glm</code> runs, starting where it starts. Watch the weights and the determinant when the sample separates.</p>
+    <div class="scroll"><table class="at"><thead><tr><th>Step</th><th>Slope</th><th>Sum of weights Σ pᵢ(1 − pᵢ)</th><th>det(XᵀWX)</th></tr></thead><tbody id="atb"></tbody></table></div>
+    <p class="note">In R: <code>glm(y ~ x, family = binomial)</code>, <code>logistf::logistf(y ~ x)</code>, and <code>glmnet(cbind(1, x), y, family = "binomial", alpha = 0)</code> for ridge (glmnet needs two columns).</p>
+  </details>
+</section>
+  </div>
+</div>
+
+<footer>Simulated data: x is drawn evenly from −2.5 to 2.5, and each y is 1 with chance 1 / (1 + e<sup>−βx</sup>) for the true slope β. Penalties use glmnet's scaling on a standardized x, reported back on the original scale. <a href="index.html">Back to the Ridge &amp; lasso lab</a>.</footer>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const mean=a=>a.reduce((s,v)=>s+v,0)/a.length;
+const soft=(g,l)=>Math.sign(g)*Math.max(Math.abs(g)-l,0);
+const sig=z=>1/(1+Math.exp(-z));
+const sp=t=>t>0?t+Math.log1p(Math.exp(-t)):Math.log1p(Math.exp(t));
+const neg=s=>s.replaceAll('-','−');
+const fb=v=>!isFinite(v)?'∞':Math.abs(v)>=1e4?neg(Math.round(v).toLocaleString('en-US')):Math.abs(v)>=100?neg(v.toFixed(0)):Math.abs(v)<0.005?'0.00':neg(v.toFixed(2));
+const fz=v=>v===0?'0, dropped':fb(v);
+const fl=v=>String(+v.toPrecision(2));
+const fp=p=>!isFinite(p)?'n/a':p<0.001?'< 0.001':p.toFixed(3);
+const fm=v=>!isFinite(v)?'∞':Math.abs(v)>=1e4?neg(Math.round(v).toLocaleString('en-US')):v!==0&&Math.abs(v)<1e-3?neg(v.toExponential(1)).replace(/e(.+)$/,(_,e)=>' × 10'+[...e].map(c=>({'−':'⁻','+':''})[c]??'⁰¹²³⁴⁵⁶⁷⁸⁹'[c]).join('')):neg(String(+v.toPrecision(3)));
+const XR=2.5;
+const RULES=[{n:'Gentle',b:1},{n:'Steep',b:3},{n:'Very steep',b:8}];
+const M=[{k:'none',n:'Maximum likelihood'},{k:'firth',n:'Firth'},{k:'ridge',n:'Ridge'},{k:'lasso',n:'Lasso'},{k:'enet',n:'Elastic net'}];
+const S={rule:1,n:20,seed:15,lg:-1.5,a:0.5,view:'none',show:{tru:true,none:true,firth:true,ridge:true,lasso:false,enet:false}};
+let UP=[],DAT=null,CUR=null,PRV=null,FS=null;
+let rs=1;const rnd=()=>(rs=rs*16807%2147483647)/2147483647;
+const LAM=()=>10**S.lg;
+
+function gen(seed){
+  rs=(seed*48271+11)%2147483647||1;for(let i=0;i<12;i++)rnd();
+  const b=RULES[S.rule].b,x=[],y=[];
+  for(let i=0;i<S.n;i++){const v=-XR+2*XR*rnd(),u=rnd();x.push(v);y.push(u<sig(b*v)?1:0)}
+  UP.forEach(p=>{x.push(p.x);y.push(p.y)});
+  return{x,y,mine:UP.length};
+}
+const ll=(b0,b1,d)=>{let s=0;for(let i=0;i<d.x.length;i++){const e=b0+b1*d.x[i];s-=d.y[i]?sp(-e):sp(e)}return s};
+function info(b0,b1,d){let a=0,b=0,c=0;for(let i=0;i<d.x.length;i++){const x=d.x[i],p=sig(b0+b1*x),w=p*(1-p);a+=w;b+=w*x;c+=w*x*x}return[a,b,c]}
+const ldet=I=>Math.log(Math.max(I[0]*I[2]-I[1]*I[1],1e-300));
+const seSlope=I=>{const det=I[0]*I[2]-I[1]*I[1];return det>0?Math.sqrt(I[0]/det):Infinity};
+function Phi(z){const t=1/(1+0.3275911*Math.abs(z)/Math.SQRT2),e=t*(0.254829592+t*(-0.284496736+t*(1.421413741+t*(-1.453152027+t*1.061405429))))*Math.exp(-z*z/2);return z>=0?1-e/2:e/2}
+const pTwo=z=>isFinite(z)?2*(1-Phi(Math.abs(z))):1;
+// maximum likelihood exactly as glm.fit runs it: start at mu = (y + 0.5)/2, IRLS, deviance test 1e-8, at most 25 steps
+function mle(d){
+  const n=d.x.length,muOf=e=>1/(1+Math.exp(-Math.max(-36,Math.min(36,e))));
+  let mu=d.y.map(v=>(v+0.5)/2),eta=mu.map(m=>Math.log(m/(1-m))),b=[0,0],dev=Infinity,conv=false,it=0,lastI=null;const tr=[];
+  for(it=1;it<=25;it++){
+    let a=0,bb=0,c=0,r0=0,r1=0;
+    for(let i=0;i<n;i++){const w=mu[i]*(1-mu[i]),z=eta[i]+(d.y[i]-mu[i])/w,x=d.x[i];a+=w;bb+=w*x;c+=w*x*x;r0+=w*z;r1+=w*z*x}
+    const det=a*c-bb*bb;if(!(det>0)||!isFinite(det)){it--;break}
+    lastI=[a,bb,c];b=[(c*r0-bb*r1)/det,(a*r1-bb*r0)/det];
+    eta=d.x.map(x=>b[0]+b[1]*x);mu=eta.map(muOf);
+    let nd=0;for(let i=0;i<n;i++)nd-=2*(d.y[i]?Math.log(mu[i]):Math.log(1-mu[i]));
+    let sw=0,sb=0,sc=0;for(let i=0;i<n;i++){const w=mu[i]*(1-mu[i]),x=d.x[i];sw+=w;sb+=w*x;sc+=w*x*x}
+    tr.push({it,b1:b[1],sw,det:sw*sc-sb*sb});
+    if(Math.abs(nd-dev)/(Math.abs(nd)+0.1)<1e-8){conv=true;break}dev=nd;
+  }
+  const eps=10*2.220446049250313e-16,flag=mu.some(m=>m>1-eps||m<eps);
+  const se=lastI?seSlope(lastI):Infinity; // summary.glm uses the weights the last step was solved with
+  return{b,se,p:pTwo(b[1]/se),it:Math.min(it,25),conv,flag,tr};
+}
+// best intercept for a fixed slope (golden section), with or without Firth's term
+function prof(b1,firth,d){
+  const f=b0=>ll(b0,b1,d)+(firth?0.5*ldet(info(b0,b1,d)):0),g=(Math.sqrt(5)-1)/2;
+  let lo=-30,hi=30,x1=hi-g*(hi-lo),x2=lo+g*(hi-lo),f1=f(x1),f2=f(x2);
+  for(let k=0;k<70;k++){if(f1<f2){lo=x1;x1=x2;f1=f2;x2=lo+g*(hi-lo);f2=f(x2)}else{hi=x2;x2=x1;f2=f1;x1=hi-g*(hi-lo);f1=f(x1)}}
+  const b0=(lo+hi)/2;return{b0,v:f(b0)};
+}
+// Firth: modified-score Newton steps with step-halving, as in logistf
+function firth(d){
+  const n=d.x.length,pl=b=>ll(b[0],b[1],d)+0.5*ldet(info(b[0],b[1],d));let b=[0,0];
+  for(let it=0;it<200;it++){
+    const I=info(b[0],b[1],d),det=I[0]*I[2]-I[1]*I[1],ia=I[2]/det,ib=-I[1]/det,ic=I[0]/det;let u0=0,u1=0;
+    for(let i=0;i<n;i++){const x=d.x[i],p=sig(b[0]+b[1]*x),w=p*(1-p),h=w*(ia+2*ib*x+ic*x*x),r=d.y[i]-p+h*(0.5-p);u0+=r;u1+=r*x}
+    let s=[ia*u0+ib*u1,ib*u0+ic*u1];const mx=Math.max(Math.abs(s[0]),Math.abs(s[1]));if(mx>5)s=s.map(v=>v*5/mx);
+    const f0=pl(b);let t=1,nb=b;for(let k=0;k<20;k++){nb=[b[0]+t*s[0],b[1]+t*s[1]];if(pl(nb)>=f0-1e-12)break;t/=2}
+    b=nb;if(Math.max(Math.abs(s[0]),Math.abs(s[1]))*t<1e-8)break;
+  }
+  const I=info(b[0],b[1],d),det=I[0]*I[2]-I[1]*I[1],ia=I[2]/det,ib=-I[1]/det,ic=I[0]/det,J=[0,0,0];
+  for(let i=0;i<n;i++){const x=d.x[i],p=sig(b[0]+b[1]*x),w=p*(1-p),h=w*(ia+2*ib*x+ic*x*x),v=w*(1+h);J[0]+=v;J[1]+=v*x;J[2]+=v*x*x}
+  const se=seSlope(J),lr=Math.max(0,2*(pl(b)-prof(0,true,d).v));
+  return{b,se,p:pTwo(Math.sqrt(lr))};
+}
+// glmnet's penalized logistic regression for one predictor: IRLS outer loop, coordinate descent inside, with step-halving
+function penal(d,l1,l2){
+  const n=d.x.length,m=mean(d.x),sd=Math.sqrt(mean(d.x.map(v=>(v-m)**2)))||1,u=d.x.map(v=>(v-m)/sd);
+  const obj=(b0,b)=>{let s=0;for(let i=0;i<n;i++){const e=b0+b*u[i];s+=d.y[i]?sp(-e):sp(e)}return s/n+l1*Math.abs(b)+l2/2*b*b};
+  let b0=0,b=0;
+  for(let o=0;o<300;o++){
+    const w=[],z=[];for(let i=0;i<n;i++){const e=b0+b*u[i],p=sig(e),ww=Math.max(p*(1-p),1e-5);w.push(ww);z.push(e+(d.y[i]-p)/ww)}
+    let c0=b0,c=b;
+    for(let k=0;k<200;k++){let sw=0,t=0;for(let i=0;i<n;i++){sw+=w[i];t+=w[i]*(z[i]-c*u[i])}c0=t/sw;let g=0,xx=0;for(let i=0;i<n;i++){g+=w[i]*u[i]*(z[i]-c0);xx+=w[i]*u[i]*u[i]}
+      const nc=soft(g/n,l1)/(xx/n+l2),dd=Math.abs(nc-c);c=nc;if(dd<1e-11)break}
+    const f0=obj(b0,b);let t=1,n0=c0,n1=c;for(let k=0;k<30&&obj(n0,n1)>f0+1e-13;k++){t/=2;n0=b0+t*(c0-b0);n1=b+t*(c-b)}
+    const ch=Math.abs(n0-b0)+Math.abs(n1-b);b0=n0;b=n1;if(ch<1e-10)break;
+  }
+  return{b:[b0-b*m/sd,b/sd],sd};
+}
+function sepInfo(d){
+  const ix=d.x.map((_,i)=>i).sort((a,b)=>d.x[a]-d.x[b]),n=ix.length,ones=d.y.reduce((s,v)=>s+v,0);
+  let best=Infinity,o1=0,z1=0;
+  for(let k=0;k<=n;k++){if(k){const yy=d.y[ix[k-1]];yy?o1++:z1++}const zerosLeft=o1+((n-ones)-z1),onesLeft=z1+(ones-o1);best=Math.min(best,zerosLeft,onesLeft)}
+  return{over:best,sep:best===0&&ones>0&&ones<n};
+}
+function fitAll(d){
+  const o={ml:mle(d),fi:firth(d),si:sepInfo(d)},l=LAM();
+  o.none=o.ml.b;o.firth=o.fi.b;o.ridge=penal(d,0,l).b;o.lasso=penal(d,l,0).b;const en=penal(d,l*S.a,l*(1-S.a));o.enet=en.b;o.sd=en.sd;return o;
+}
+function compute(){DAT=gen(S.seed);CUR=fitAll(DAT);PRV=fitAll(gen(S.seed-1))}
+
+const pathD=p=>p.map(([x,y],i)=>(i?'L':'M')+x.toFixed(1)+','+y.toFixed(1)).join('');
+function drawS(){
+  const s=$('sS'),W=s.clientWidth,H=s.clientHeight;if(!W||!DAT)return;
+  const m={l:40,r:14,t:16,b:30},x0=-XR-0.1,x1=XR+0.1,y0=-0.08,y1=1.08;
+  const X=v=>m.l+(v-x0)/(x1-x0)*(W-m.l-m.r),Y=v=>m.t+(y1-v)/(y1-y0)*(H-m.t-m.b);FS={m,W,H,x0,x1,y0,y1};
+  const curve=f=>{const p=[];for(let i=0;i<=240;i++){const x=x0+(x1-x0)*i/240;p.push([X(x),Y(f(x))])}return pathD(p)};
+  let h=[0,0.5,1].map(v=>`<text x="${m.l-8}" y="${Y(v)+4}" text-anchor="end">${v}</text>`).join('');
+  h+=`<path class="ax" d="M${m.l},${m.t} V${H-m.b} H${W-m.r}"/>`+[-2,-1,0,1,2].map(v=>`<text x="${X(v)}" y="${H-8}" text-anchor="middle">${v<0?'−'+(-v):v}</text>`).join('');
+  const bt=RULES[S.rule].b;if(S.show.tru)h+=`<path class="tru" d="${curve(x=>sig(bt*x))}"/>`;
+  ['none','enet','lasso','ridge','firth'].filter(k=>S.show[k]).forEach(k=>{const b=CUR[k];h+=`<path class="fl ${k}" style="stroke:var(--${k})" d="${curve(x=>sig(b[0]+b[1]*x))}"/>`});
+  const k0=DAT.x.length-DAT.mine;
+  h+=DAT.x.map((x,i)=>{if(i>=k0)return'';const j=((i*37)%11-5)*0.006;return`<circle class="ptr" cx="${X(x).toFixed(1)}" cy="${Y(DAT.y[i]+(DAT.y[i]?-j:j)).toFixed(1)}" r="4.5"/>`}).join('');
+  h+=UP.map(p=>`<circle class="add" cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="7"/>`).join('');
+  if(UP.length){const p=UP[UP.length-1],R=X(p.x)>W-110;h+=`<text class="k" x="${X(p.x)+(R?-12:12)}" y="${Y(p.y)+(p.y?18:-10)}" text-anchor="${R?'end':'start'}">your point</text>`}
+  h+=`<text class="k" x="${m.l+8}" y="${m.t+2}">chance of a 1</text><text class="k" x="${W-m.r-4}" y="${H-m.b-10}" text-anchor="end">x</text>`;
+  s.innerHTML=h;
+}
+function drawL(){
+  const s=$('sL'),W=s.clientWidth,H=s.clientHeight;if(!W||!CUR)return;
+  const d=DAT,v=S.view,n=d.x.length,l=LAM(),sd=CUR.sd,sep=CUR.si.sep,bt=RULES[S.rule].b;
+  const fin=[bt,CUR.firth[1],CUR.ridge[1]];if(!sep&&isFinite(CUR.none[1]))fin.push(CUR.none[1]);
+  const lo=Math.min(0,...fin)-0.5,hi=Math.min(60,Math.max(8,...fin.map(x=>x*1.6),bt*2.5));
+  const N=110,G=[...Array(N+1)].map((_,i)=>lo+(hi-lo)*i/N),plain=G.map(b=>prof(b,false,d).v);
+  const shown=v==='firth'?G.map(b=>prof(b,true,d).v):v==='ridge'?plain.map((p,i)=>p-n*l*(sd*G[i])**2/2):null;
+  const all=plain.concat(shown||[]).filter(isFinite),top=Math.max(...all),bot=Math.min(...plain,shown?shown[0]:Infinity),pad=(top-bot)*0.08;
+  const yt=top+pad,yb=Math.max(bot-pad,top-Math.max(4,0.3*(top-bot))),m={l:46,r:14,t:16,b:30};
+  const X=b=>m.l+(b-lo)/(hi-lo)*(W-m.l-m.r),Y=u=>m.t+(yt-u)/(yt-yb)*(H-m.t-m.b);
+  const nice=(a,b,k)=>{const s0=(b-a)/k,p=10**Math.floor(Math.log10(s0)),st=[1,2,5,10].map(q=>q*p).find(q=>q>=s0),o=[];for(let q=Math.ceil(a/st)*st;q<=b+1e-9;q+=st)o.push(+q.toFixed(6));return o};
+  let h=`<defs><clipPath id="cpL"><rect x="${m.l}" y="${m.t-4}" width="${W-m.l-m.r}" height="${H-m.t-m.b+8}"/></clipPath></defs>`;
+  h+=`<path class="ax" d="M${m.l},${m.t} V${H-m.b} H${W-m.r}"/>`+nice(yb,yt,4).map(u=>`<text x="${m.l-8}" y="${Y(u)+4}" text-anchor="end">${neg(String(u))}</text>`).join('')
+    +nice(lo,hi,W<520?4:7).map(b=>`<text x="${X(b)}" y="${H-8}" text-anchor="middle">${neg(String(b))}</text>`).join('');
+  h+=`<line class="tru" x1="${X(bt)}" x2="${X(bt)}" y1="${m.t}" y2="${H-m.b}"/><text class="k" x="${X(bt)+6}" y="${H-m.b-10}">true slope</text>`;
+  h+=`<g clip-path="url(#cpL)"><path class="fl none" style="stroke:var(--none)" d="${pathD(G.map((b,i)=>[X(b),Y(plain[i])]))}"/>`;
+  if(shown)h+=`<path class="fl" style="stroke:var(--${v})" d="${pathD(G.map((b,i)=>[X(b),Y(shown[i])]))}"/>`;
+  h+='</g>';
+  if(sep){const yy=Y(plain[N]);h+=`<path d="M${W-m.r-2},${yy} l-12,-6 v12 z" style="fill:var(--none)"/><text class="k" x="${W-m.r-18}" y="${yy-12}" text-anchor="end">still rising: no top</text>`}
+  else{const b=CUR.none[1];if(b>lo&&b<hi){const yy=Y(prof(b,false,d).v);h+=`<circle class="md" cx="${X(b)}" cy="${yy}" r="6.5" style="fill:var(--none)"/><text class="k" x="${X(b)+10}" y="${yy-10}">maximum likelihood</text>`}}
+  if(shown){const b=CUR[v][1],u=v==='firth'?prof(b,true,d).v:prof(b,false,d).v-n*l*(sd*b)**2/2;
+    h+=`<circle class="md" cx="${X(b)}" cy="${Y(u)}" r="6.5" style="fill:var(--${v})"/><text class="k" x="${X(b)+10}" y="${Y(u)+20}">${v==='firth'?'Firth':'ridge'}'s answer</text>`}
+  h+=`<text class="k" x="${W-m.r-4}" y="${H-m.b-10+(X(bt)>W-150?-16:0)}" text-anchor="end">slope</text><text class="k" x="${m.l+8}" y="${m.t+2}">log-likelihood</text>`;
+  s.innerHTML=h;
+  $('vHead').textContent=v==='firth'?"Firth's penalty puts a top on the hill":v==='ridge'?'The ridge penalty bends the curve back down':sep?'With a perfect split, the likelihood has no top':'Without a perfect split, the likelihood has a clear top';
+  $('vTxt').textContent=v==='firth'?`The amber curve adds ½·log det(XᵀWX) to the grey one. That term sinks as the curve steepens and the fitted chances reach 0 and 1, so the sum rises, peaks and falls. Firth's answer is the peak, and there is nothing to tune.`
+    :v==='ridge'?`The blue curve subtracts the ridge penalty, which grows with the square of the slope. Any λ makes a peak, but where it lands depends on λ: drag the slider and watch it move.`
+    :sep?'Every steeper slope fits the separated sample a little better, so the grey curve climbs forever toward 0. There is no highest point for maximum likelihood to find; R stops when the gains get too small to notice.'
+    :'Because at least one point sits on the wrong side, a too-steep curve pays a big price for it. The grey curve rises, peaks and falls, and maximum likelihood is the peak.';
+}
+function table(){
+  const bt=RULES[S.rule].b,z='<td class="z"><b>not given</b></td>';
+  const row=(k,n,s)=>`<tr><th><i style="background:var(--${k})"></i>${n}</th><td><b>${fz(CUR[k][1])}</b><small>was ${fz(PRV[k][1])}</small></td>${s==null?z+z:`<td><b>${fb(CUR[s].se)}</b><small>was ${fb(PRV[s].se)}</small></td><td><b>${fp(CUR[s].p)}</b><small>was ${fp(PRV[s].p)}</small></td>`}</tr>`;
+  $('ctb').innerHTML=`<tr class="truth"><th><i class="d"></i>True rule</th><td><b>${fb(bt)}</b></td><td class="z"></td><td class="z"></td></tr>`
+    +row('none','Maximum likelihood','ml')+row('firth','Firth','fi')+row('ridge','Ridge')+row('lasso','Lasso')+row('enet','Elastic net');
+  const ml=CUR.ml,fi=CUR.fi;let t;
+  if(CUR.si.sep)t=`The classes split perfectly, so maximum likelihood kept steepening for ${ml.it} steps${ml.flag?' (R would warn: fitted probabilities numerically 0 or 1 occurred)':''} and stopped at a slope of ${fb(CUR.none[1])}. Its standard error grew even faster, so the p-value is ${fp(ml.p)}: the strongest possible pattern reads as no evidence at all. Firth gives a slope of ${fb(CUR.firth[1])} with p ${fi.p<0.001?'< 0.001':'= '+fp(fi.p)}.`;
+  else t=`${CUR.si.over===1?'One point sits':`${CUR.si.over} points sit`} on the wrong side of the best cut, so maximum likelihood finds a finite answer in ${ml.it} steps: a slope of ${fb(CUR.none[1])} with p ${ml.p<0.001?'< 0.001':'= '+fp(ml.p)}. Firth gives ${fb(CUR.firth[1])}; without separation it only nudges the slope toward zero.`;
+  $('story').textContent=t;
+}
+function stats(){
+  const si=CUR.si,ml=CUR.ml,n=DAT.x.length;
+  $('stats').innerHTML=[[si.sep?'Yes':'No','Perfect split'],[String(si.over),'Points on the wrong side of the best cut'],[DAT.mine?`${n-DAT.mine} + ${DAT.mine}`:String(n),DAT.mine?'Points (sample + yours)':'Points'],[String(ml.it),'Newton steps for maximum likelihood']]
+    .map(([v,a])=>`<div class="stat"><b>${v}</b><span>${a}</span></div>`).join('');
+  $('head').textContent=si.sep?'The 0s and 1s split perfectly, so maximum likelihood has no answer':si.over===1?'One point is on the wrong side, and that is enough for a finite answer':'The classes overlap, so every method finds an answer';
+}
+function algebra(){
+  const tr=CUR.ml.tr,keep=new Set([1,2,3,4,5,6,8,10,12,15,18,21,25,tr.length?tr[tr.length-1].it:0]);
+  $('atb').innerHTML=tr.filter(r=>keep.has(r.it)).map(r=>`<tr><td>${r.it}</td><td>${fb(r.b1)}</td><td>${fm(r.sw)}</td><td>${fm(r.det)}</td></tr>`).join('');
+}
+const segSet=(id,on)=>$(id).querySelectorAll('button[data-v]').forEach(b=>b.setAttribute('aria-pressed',String(on(b))));
+function sync(){
+  segSet('rule',b=>+b.dataset.v===S.rule);$('chips').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(S.show[b.dataset.k])));segSet('view',b=>b.dataset.v===S.view);
+  $('ruleTxt').textContent=`chance of a 1 = 1 / (1 + e⁻${'⁰¹²³⁴⁵⁶⁷⁸⁹'[RULES[S.rule].b]}ˣ)`;
+  $('npts').value=S.n;$('npv').textContent=S.n;$('lam').value=S.lg;$('lamv').textContent='λ = '+fl(LAM());$('alpha').value=S.a;$('alv').textContent=S.a.toFixed(2);$('clr').disabled=!UP.length;
+}
+function paint(){sync();drawS();stats();table();drawL();algebra()}
+let raf=0;function go(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;compute();paint()})}
+
+$('chips').insertAdjacentHTML('beforeend','<button type="button" data-k="tru"><i class="d"></i>True chance</button>'+M.map(({k,n})=>`<button type="button" data-k="${k}"><i style="--c:var(--${k})"></i>${n}</button>`).join(''));
+$('chips').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;S.show[b.dataset.k]=!S.show[b.dataset.k];sync();drawS()});
+$('rule').innerHTML=RULES.map((r,i)=>`<button type="button" data-v="${i}">${r.n}</button>`).join('');
+$('lamTicks').innerHTML=[-3,-2,-1,0,1].map(e=>`<span style="left:calc(13px + (100% - 26px) * ${(e+3)/4})">${fm(10**e)}</span>`).join('');
+const BASE={rule:1,n:20,seed:15,lg:-1.5};
+const STEPS=[
+  {t:'Separate by chance',s:{view:'none'},need:['none'],up:[],h:'Twenty points from a steep rule, and by chance every 0 lies left of every 1. The grey maximum-likelihood curve turns into a near-vertical step.'},
+  {t:'Read the p-values',s:{view:'none'},need:['none','firth'],up:[],h:'In the table, maximum likelihood has a huge slope yet a p-value near 1, because its standard error grew even faster. Firth calls the same pattern clearly significant. This is the Hauck–Donner effect.'},
+  {t:'One point on the wrong side',s:{view:'none'},need:['none'],up:[{x:1.2,y:0}],h:'One 0 among the 1s breaks the perfect split. Maximum likelihood now has a finite answer and an honest p-value, and its likelihood curve below has a top.'},
+  {t:'Firth tops the hill',s:{view:'firth'},need:['firth'],up:[],h:'Back to the separated sample. The likelihood alone keeps rising; Firth adds a term that sinks as the fitted chances reach 0 and 1, so the sum has a peak.'},
+  {t:'Ridge needs a λ',s:{view:'ridge'},need:['ridge'],up:[],h:'The ridge penalty also makes a peak, but where it lands depends on λ. Drag λ and watch the peak and the blue curve move; Firth has nothing to tune.'}];
+$('steps').insertAdjacentHTML('beforeend',STEPS.map((s,i)=>`<button type="button" class="btn" data-i="${i}">${i+1} · ${s.t}</button>`).join(''));
+$('steps').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b)return;const st=STEPS[+b.dataset.i];Object.assign(S,BASE,st.s);st.need.forEach(k=>S.show[k]=true);UP=st.up.map(p=>({...p}));$('hint').textContent=st.h;go()});
+$('rule').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b){S.rule=+b.dataset.v;go()}});
+$('view').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b){S.view=b.dataset.v;sync();drawL()}});
+$('npts').addEventListener('input',e=>{S.n=+e.target.value;go()});
+$('lam').addEventListener('input',e=>{S.lg=+e.target.value;go()});
+$('alpha').addEventListener('input',e=>{S.a=+e.target.value;go()});
+$('newS').addEventListener('click',()=>{S.seed++;go()});
+$('clr').addEventListener('click',()=>{UP=[];go()});
+$('sS').addEventListener('click',e=>{if(!FS)return;const r=e.currentTarget.getBoundingClientRect(),{m,W,H,x0,x1}=FS,px=e.clientX-r.left,py=e.clientY-r.top;
+  if(px<m.l||px>W-m.r||py<m.t||py>H-m.b)return;UP.push({x:Math.max(-XR,Math.min(XR,x0+(px-m.l)/(W-m.l-m.r)*(x1-x0))),y:py<(m.t+H-m.b)/2?1:0});go()});
+const MOON='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
+  SUN='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
+function themeBtn(){const d=isDark();$('theme').innerHTML=d?SUN:MOON;$('theme').setAttribute('aria-label',d?'Switch to light mode':'Switch to dark mode')}
+$('theme').addEventListener('click',()=>{const t=isDark()?'light':'dark';document.documentElement.dataset.theme=t;try{localStorage.setItem('rl-theme',t)}catch(_){}themeBtn()});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',themeBtn);themeBtn();
+compute();paint();
+const roFigs=new ResizeObserver(()=>{drawS();drawL()});
+['fS','fL'].forEach(id=>roFigs.observe($(id)));
+}
+</script>
+</body></html>

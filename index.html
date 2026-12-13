@@ -255,7 +255,7 @@ svg text.p{fill:var(--penT);font-weight:700}
       <tr><th>Reach for it when</th><td>Many small effects, or multicollinearity</td><td>You expect few real predictors and want a simpler model</td><td>Many correlated predictors and you still want selection</td></tr>
     </tbody></table></div>
   <p class="note" style="margin-top:12px">Both need standardized predictors, and the intercept is never penalized. This lab picks "best λ" with the held-out test points so you can see the trade-off; in real work choose λ by cross-validation (cv.glmnet) and keep the test set untouched until the end.</p>
-  <p class="note" style="margin-top:8px">One problem at a time: <a href="multicollinearity.html">multicollinearity</a>, two nearly identical predictors and what each penalty does with them.</p>
+  <p class="note" style="margin-top:8px">One problem at a time: <a href="multicollinearity.html">multicollinearity</a>, two nearly identical predictors and what each penalty does with them, and <a href="separation.html">separation in logistic regression</a>, where the 0s and 1s split perfectly.</p>
 </div>
 </div>
 
