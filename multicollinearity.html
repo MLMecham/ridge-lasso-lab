@@ -183,7 +183,7 @@ svg text.k{fill:var(--ink);font-weight:600}
       <h2 id="vHead">Why least squares wanders: a long, flat valley</h2>
       <p id="vTxt"></p>
       <div class="shape two" id="view" role="group" aria-label="Contours to show"><button type="button" data-v="ols">Error alone</button><button type="button" data-v="ridge">Error + ridge penalty</button></div>
-      <p class="note">Each ring is a set of (β₁, β₂) pairs with the same value of what is being minimized, on this sample.</p>
+      <p class="note">Every point in the chart is a possible pair (β₁, β₂). Each ring joins pairs with the same error on this sample, and the bottom of the bowl is the least-squares answer. The hollow ring is the true rule, known only because the data is simulated; the filled dots are each method's estimate from this sample.</p>
     </div>
     <div class="fig" id="fV"><svg id="sV" aria-label="Error contours in the beta1, beta2 plane with each method's answer"></svg></div>
   </div>
@@ -373,7 +373,7 @@ $('steps').insertAdjacentHTML('beforeend',STEPS.map((s,i)=>`<button type="button
 $('steps').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b)return;const st=STEPS[+b.dataset.i];Object.assign(S,st.s);S.inc=st.s.inc.slice();UP=st.up.map(p=>({a:p.a,b:p.b,e:[gr(),gr()]}));$('hint').textContent=st.h;go()});
 $('rule').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b){S.rule=+b.dataset.v;go()}});
 $('view').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b){S.view=b.dataset.v;sync();drawV()}});
-$('inc').addEventListener('click',e=>{const b=e.target.closest('button[data-j]');if(!b)return;const j=+b.dataset.j;if(S.inc[j]&&!S.inc[1-j])return;S.inc[j]=!S.inc[j];go()});
+$('inc').addEventListener('click',e=>{const b=e.target.closest('button[data-j]');if(!b)return;const j=+b.dataset.j;if(S.inc[j]&&!S.inc[1-j])S.inc=[!S.inc[0],!S.inc[1]];else S.inc[j]=!S.inc[j];go()});
 $('rho').addEventListener('input',e=>{S.rho=+e.target.value;go()});
 $('noise').addEventListener('input',e=>{S.noise=+e.target.value;go()});
 $('npts').addEventListener('input',e=>{S.n=+e.target.value;go()});
